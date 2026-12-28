@@ -51,6 +51,7 @@ model User {
   importReceipts    CoreImportReceipt[]
   oauthAuthCodes    OAuthAuthCode[]
   oauthGrants       OAuthGrant[]
+  mcpToolCalls      McpToolCall[]
   @@map("users")
 }
 
@@ -733,6 +734,7 @@ model OAuthGrant {
   user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   client OAuthClient  @relation(fields: [clientId], references: [id], onDelete: Cascade)
   tokens OAuthToken[]
+  calls  McpToolCall[]
 
   @@index([userId, revokedAt])
   @@map("oauth_grants")
@@ -755,4 +757,25 @@ model OAuthToken {
   @@index([grantId])
   @@index([expiresAt])
   @@map("oauth_tokens")
+}
+
+/// One tool call an AI assistant made through the MCP endpoint. Only the
+/// tool name, outcome, and timing are kept: never arguments or results.
+model McpToolCall {
+  id         String   @id @default(cuid())
+  userId     String
+  grantId    String
+  tool       String
+  ok         Boolean
+  /// validation | refused | scope | internal
+  errorKind  String?
+  durationMs Int
+  createdAt  DateTime @default(now())
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  grant OAuthGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([grantId, createdAt])
+  @@map("mcp_tool_calls")
 }
