@@ -203,7 +203,11 @@ export function TrendChart({ trend, range }: { trend: PerformanceTrend; range: D
               <div
                 role="status"
                 className="pointer-events-none absolute top-0 z-10 whitespace-nowrap rounded-md border border-retro-dark/15 bg-card px-2.5 py-1.5 text-xs shadow-md"
-                style={{ left: `${position}%`, transform: `translateX(-${position}%)` }}
+                style={
+                  position > 50
+                    ? { right: `calc(${100 - position}% + 10px)` }
+                    : { left: `calc(${position}% + 10px)` }
+                }
               >
                 <p className="text-retro-dark/60">{longBucket(point.bucket, unit)}</p>
                 {point.p75 === null ? (

@@ -5,7 +5,7 @@ import { Download, Trash2 } from 'lucide-react'
 import { CrashGroupRow } from '@/components/diagnostics/crash-group-row'
 import { RANGE_LABELS } from '@/components/diagnostics/diagnostics-format'
 import { FadeIn, StaggerList } from '@/components/motion'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -18,9 +18,7 @@ import {
 import type { DiagnosticsRange } from '@/lib/types/diagnostics'
 import { cn } from '@/lib/utils'
 
-const LINK =
-  'inline-flex h-9 items-center gap-1.5 rounded-md border border-retro-dark/20 px-3 text-sm font-medium text-retro-dark transition-colors hover:bg-retro-dark/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-retro-blue focus-visible:ring-offset-2'
-const FILTER = 'h-9 w-auto rounded-md py-1 text-sm'
+const FILTER = 'h-9 w-auto py-1 text-sm'
 
 const SOURCE_PHRASE = { all: '', client: ' in the browser', server: ' on the server' } as const
 const STATE_PHRASE = { all: '', open: ' open', resolved: ' resolved' } as const
@@ -94,9 +92,9 @@ export function CrashesTab({ range }: { range: DiagnosticsRange }) {
             data-testid="crashes-download-all"
             href={`/api/diagnostics/crashes/export?range=${range}`}
             download
-            className={LINK}
+            className={buttonVariants({ variant: 'outline', size: 'sm' })}
           >
-            <Download className="h-4 w-4" aria-hidden="true" />
+            <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
             Download all
           </a>
           <Button

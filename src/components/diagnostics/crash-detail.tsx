@@ -3,15 +3,13 @@
 import { useEffect, useState } from 'react'
 import { Check, Copy, Download } from 'lucide-react'
 import { formatInstant } from '@/components/diagnostics/diagnostics-format'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCrashReport } from '@/hooks/use-diagnostics'
 import type { CrashBreadcrumb, CrashReportDetail } from '@/lib/types/diagnostics'
 
 const PRE =
   'max-h-80 overflow-auto rounded-md border border-retro-dark/10 bg-retro-dark/5 p-3 font-mono text-xs leading-relaxed text-retro-dark'
-const LINK =
-  'inline-flex h-9 items-center gap-1.5 rounded-md border border-retro-dark/20 px-3 text-sm font-medium text-retro-dark transition-colors hover:bg-retro-dark/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-retro-blue focus-visible:ring-offset-2'
 
 /** The report as plain text, for pasting into an issue or a chat. */
 function asText(report: CrashReportDetail): string {
@@ -140,9 +138,9 @@ export function CrashDetail({ id, fingerprint }: { id: string; fingerprint: stri
               data-testid="crash-download"
               href={`/api/diagnostics/crashes/export?fingerprint=${fingerprint}`}
               download
-              className={LINK}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
             >
-              <Download className="h-4 w-4" aria-hidden="true" />
+              <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
               Download dump
             </a>
           </div>

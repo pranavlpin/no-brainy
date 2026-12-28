@@ -5,12 +5,10 @@ import { prisma } from '@/lib/prisma'
 
 export const dynamic = 'force-dynamic'
 
-type Context = { params: Promise<{ id: string }> }
-
 /** One crash report with every stored field. Administrator only. */
-export const GET = withAdmin<Context>(async (_req: NextRequest, _user, ctx) => {
+export const GET = withAdmin(async (req: NextRequest) => {
   try {
-    const { id } = await ctx!.params
+    const id = req.nextUrl.pathname.split('/').pop() ?? ''
     const report = await prisma.crashReport.findUnique({ where: { id } })
     if (!report) return fail(404, 'NOT_FOUND', 'Crash report not found')
     return NextResponse.json({ success: true, data: report })
