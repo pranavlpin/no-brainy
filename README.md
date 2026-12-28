@@ -161,7 +161,7 @@ Categorisation rules are stated in the chat and carried out by `categorize_expen
 
 What is stored: timings, HTTP statuses, route patterns such as `/api/tasks/[id]`, error messages, and stack traces. What is not: request or response bodies, query strings, form values, the content of notes, tasks, or expenses, or IP addresses. Performance samples are kept for 30 days and crash reports for 90.
 
-The page and its API are for the site's administrator: the emails in `ADMIN_EMAILS`, or, when that is not set, the first account ever created. Other accounts do not see the link and get `403` from the API.
+The page and its API are for the site's administrator: the emails in `ADMIN_EMAILS`, or, when that is not set, the first account ever created. Other accounts do not see the link and get `403` from the API. For production, put `ADMIN_EMAILS` in the `.env` that `scripts/deploy.sh` loads; the script passes it to Cloud Run on every deploy.
 
 ### Global Search
 

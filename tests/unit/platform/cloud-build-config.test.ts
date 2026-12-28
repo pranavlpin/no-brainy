@@ -33,4 +33,14 @@ describe('Cloud Build deploy configuration', () => {
     expect(script).toMatch(/command -v docker/)
     expect(script).toMatch(/gcloud builds submit[\s\S]*?--config=cloudbuild\.yaml/)
   })
+
+  it('passes the administrator list to Cloud Run without splitting it on its commas', () => {
+    const script = read('scripts/deploy.sh')
+    const flag = script.match(/--set-env-vars="([^"]*)"/)?.[1] ?? ''
+    expect(flag.startsWith('^|^')).toBe(true)
+    const pairs = flag.slice(3).split('|')
+    expect(pairs).toContain('ADMIN_EMAILS=${ADMIN_EMAILS:-}')
+    expect(pairs).toContain('NODE_ENV=production')
+    expect(pairs.every((pair) => /^[A-Z_]+=/.test(pair) && !pair.includes(','))).toBe(true)
+  })
 })

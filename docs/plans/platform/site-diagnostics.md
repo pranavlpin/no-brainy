@@ -14,7 +14,7 @@ Genuinely new; no ledgered plan is superseded.
 
 - `src/lib/auth/middleware.ts` predates the ledgers and was last changed by [docs/plans/ai/mcp-server.md](../ai/mcp-server.md) (T35). Delta here: `withAuth` also times the handler it wraps. Authentication behaviour is unchanged.
 - `src/lib/api-client.ts` and `src/app/(dashboard)/error.tsx` predate the ledgers. Delta: the API client measures each call; the error screen reports the crash before showing the same card.
-- [docs/plans/platform/cloud-build-deploy.md](./cloud-build-deploy.md) (T34): not changed. The release shown on a report is Cloud Run's own revision name, read at runtime.
+- [docs/plans/platform/cloud-build-deploy.md](./cloud-build-deploy.md) (T34) built `scripts/deploy.sh`. Delta here: the script passes `ADMIN_EMAILS` on to Cloud Run (see Administrators in production, below). Nothing else in the deploy changes. The release shown on a report is Cloud Run's own revision name, read at runtime.
 
 ## Design
 
@@ -96,7 +96,7 @@ New unless marked.
 ## Dependencies
 
 - No new packages. Web Vitals come from `next/web-vitals`. The trend chart is drawn by the component itself (an SVG line over HTML axes, the approach T38's chart took), because the installed `recharts` container does not render under jsdom and so cannot be tested there.
-- No infrastructure change. `ADMIN_EMAILS` is optional and does not need to be set for the owner to see the page.
+- No new infrastructure. `ADMIN_EMAILS` is optional and does not need to be set for the owner to see the page; when it is set, the deploy script has to pass it on (see Administrators in production, below).
 - Independent of T35, T37, and T38 apart from the shared `withAuth` and Settings files.
 
 ## Data model and state
@@ -178,6 +178,18 @@ Decisions taken during implementation that the sections above did not fix in adv
 - **Export.** `GET /api/diagnostics/crashes/export?range=` downloads the period; `?fingerprint=` downloads one group. Both stop at 5,000 reports and say so with `truncated`.
 - **Dynamic route.** `crashes/[id]/route.ts` reads the id from the path, as the app's other wrapped dynamic routes do; Next's route type check rejects a typed context on a wrapped handler, which the production build caught.
 - **Colour.** Ratings and crash state are always an icon and a word. The trend line uses the app's primary blue, the series colour T38 validated for both themes.
+
+## Administrators in production
+
+Added on 2026-12-28, after the rest was built, on the owner's instruction to make three of their accounts administrators. Proposed to the owner, approved the same day ("Else all approved"), and then implemented.
+
+- **Problem.** `scripts/deploy.sh` replaces every environment variable on each deploy (`--set-env-vars`) with a fixed list that does not include `ADMIN_EMAILS`. So the variable cannot be set in production today: a value set by hand on the Cloud Run service is removed by the next deploy, and the first-account rule applies again.
+- **Change.** The script passes `ADMIN_EMAILS` from the deploying machine's environment (it already loads `.env`) to Cloud Run. The value is a comma-separated list and `--set-env-vars` also splits on commas, so the flag moves to gcloud's alternate-delimiter form (`^|^` before the list, `|` between the variables), as `gcloud topic escaping` describes. With the variable empty or unset, behaviour is as before: the first account is the administrator.
+- **Where the addresses live.** In the owner's untracked `.env`, never in the repository. `.env.example` keeps an empty value.
+- **Effect.** Once the list is set, only the listed accounts are administrators; the first-account rule no longer applies.
+- **Files.** `scripts/deploy.sh` (changed); `tests/unit/platform/cloud-build-config.test.ts` (one test added, failing first: the deploy passes `ADMIN_EMAILS`, and the environment flag is split on `|` with no comma-separated pairs); `README.md` (one sentence in the site diagnostics section).
+- **Checked locally.** The test, and the script's own expansion of the flag with the owner's `.env` loaded: five variables, `ADMIN_EMAILS` holding three addresses.
+- **Not checked until a deploy runs:** that Cloud Run receives the list intact.
 
 ## Rollout and verification
 
