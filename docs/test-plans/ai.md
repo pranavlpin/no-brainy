@@ -54,3 +54,51 @@ Mocks only: `@/lib/prisma`, `@/lib/auth/options`, and the React Query hooks in c
 ### Results
 
 Recorded in the ledger row when the task closes.
+
+---
+
+## T37 — MCP expense tools
+
+Plan: [docs/plans/ai/mcp-expense-tools.md](../plans/ai/mcp-expense-tools.md). Tests are written first and fail before the implementation exists. The T35 tests that assert 16 tools are updated to 24, because the tool count is the behaviour this task changes.
+
+### Unit (`tests/unit/ai/`)
+
+- `mcp-registry.test.ts` (changed): 24 unique snake_case tools, each with a title, description, input shape, and read or write marking; none named "delete"; the eight expense tools are present with the right marking.
+- `mcp-shape.test.ts` (extended): the compact expense carries the category name and drops internal fields and empty values; the compact category carries its expense count.
+- `mcp-dates.test.ts`: `this_month` and `last_month` resolve in the user's timezone, a `YYYY-MM` month gives its first and last day (including February in a leap year), and a malformed month is refused.
+
+### Integration
+
+- `tests/integration/ai/mcp-tools-expenses.test.ts`: `add_expense` saves under the token's user and resolves `today`; with no category a built-in keyword decides and the result says `keyword`, and an unmatched name goes to Unknown with `fallback`; a category given by name resolves; an unknown name is a readable error that lists the categories; a repeated `requestId` saves once; `add_expenses` saves nothing when one row is invalid; `list_expenses` filters by month and by uncategorised; `get_expense_summary` returns totals; `update_expense` changes the category; `set_expenses_category` moves the listed expenses; `categorize_expenses` previews by default and changes nothing, applies with `dryRun: false`, honours the match type, the amount range, and `onlyUncategorized`, and refuses a filter with no name condition; a read-only token is refused a write tool.
+- `tests/integration/ai/mcp-route.test.ts` (changed): `tools/list` returns 24 tools.
+- `tests/integration/expenses/expenses-route.test.ts`: the expense list filters by `importRef`, and is unchanged without it.
+
+### Dependencies
+
+Mocked `@/lib/prisma` with an in-memory expense and category store (`tests/integration/ai/expense-db.ts`), plus the T35 helpers.
+
+---
+
+## T38 — AI assistants settings page: status and usage analytics
+
+Plan: [docs/plans/ai/mcp-usage-analytics.md](../plans/ai/mcp-usage-analytics.md). Tests are written first and fail before the implementation exists.
+
+### Unit (`tests/unit/ai/`)
+
+- `mcp-usage.test.ts`: the per-day series fills empty days and buckets by the user's timezone; success rate and the comparison with the previous period; a tool outcome is classified as `validation`, `refused`, `scope`, or `internal`; connection status from last use, revocation, and token expiry.
+
+### Integration (`tests/integration/ai/`)
+
+- `mcp-usage-recording.test.ts`: a successful call, a refused call, an invalid-input call, and a scope refusal each record exactly one row with the right outcome and duration and no arguments; a failing insert does not fail the tool call.
+- `mcp-usage-route.test.ts`: totals, by day, by tool, by connection, and recent calls; only the signed-in user's rows; `401` when signed out; an unsupported `days` value is refused.
+- `mcp-connections-route.test.ts` (extended): each connection carries a status and its 30-day call count; an app disconnected in the last 30 days is listed as disconnected, an older one is not.
+
+### Component (`tests/component/ai/`)
+
+- `mcp-usage.test.tsx`: tiles, the range switch refetches, tool bars, activity rows and the connection filter, and the empty state.
+- `mcp-connections.test.tsx` (extended): the status pill, and a disconnected app has no Disconnect button.
+- `assistants-card.test.tsx`: shows the number of connected apps and links to `/settings/assistants`.
+
+### Manual and end-to-end checks
+
+Local run with the MCP SDK client making successful and failing calls, then the page in a browser.
