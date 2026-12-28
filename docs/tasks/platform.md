@@ -33,6 +33,10 @@ After the browser end-to-end sweep (report in gitignored `evidences/e2e/full/REP
 
 The owner instructed in conversation: "Cann you merge this in main and deploy it on GCP. DO we need to install any thing new, I think GCP CLI we might have to. You can install and deploy." Ruling recorded: PR #6 and PR #7 were merged into `main` on the owner's instruction without a separate code review; installing the Google Cloud CLI on the owner's machine is authorized; T34 (building the deploy images with Cloud Build) is pre-approved, may be merged, and the production redeploy with migrations is authorized.
 
+### 2026-12-28 — Site diagnostics approved
+
+The owner asked in conversation for "a performance analytics of the whole website and crash reports dumps in a separate settings page", then approved the plan for T39 with the batch answer "All four". Rulings recorded: the diagnostics page is for the administrator only ("Administrator only": the emails in `ADMIN_EMAILS`, or the first account created when that is not set); diagnostics are stored in the app's own database; and the task lands on `feature/ai-mcp-server` with T35, T37, and T38 ("Same branch as T35") as its own commit series with its own plan and failing-first tests. The full exchange is in [docs/tasks/ai.md](./ai.md). Push, PR, merge, and deploy are not covered.
+
 ## Tasks
 
 | ID  | Task                                                                     | Date       | Branch                               | Plan                                                     | Status                                                                                                                                                                                                                                                             |
@@ -45,6 +49,7 @@ The owner instructed in conversation: "Cann you merge this in main and deploy it
 | T22 | Workspace states, typography pass, Work / Personal context filter | 2026-10-16 | feature/product-adoption-wave-2 | [plan](../plans/platform/workspace-states-and-context.md) | done — 74 files / 228 tests green; PageHeader / Loading / Error / Empty primitives with eyebrow and display title; Work / Personal context switch persisted and applied to tasks, projects, Today |
 | T29 | Bug fix: dark mode hydrates after mount; one app icon | 2026-10-17 | feature/product-adoption-wave-2 | [plan](../plans/platform/dark-mode-hydration-and-app-icon.md) | fixed — root cause: the dark-mode store read localStorage at module init, and public/icon.svg duplicated the metadata route. Store hydrates after mount behind a pre-paint script; metadata route removed; 91 files / 254 tests green |
 | T34 | Deploy images built by Cloud Build when Docker is absent; pin pnpm 9 in the image | 2026-10-17 | feature/platform-cloud-build-deploy | [plan](../plans/platform/cloud-build-deploy.md) | done — cloudbuild.yaml builds app and migrator images; deploy.sh falls back to Cloud Build without Docker and keeps production at one warm instance; Dockerfile pins pnpm 9; 93 files / 260 tests green |
+| T39 | Site diagnostics: performance analytics and crash reports on a Settings page | 2026-12-28 | feature/ai-mcp-server | [plan](../plans/platform/site-diagnostics.md) | in progress |
 
 ## Backlog (registered, not yet planned)
 

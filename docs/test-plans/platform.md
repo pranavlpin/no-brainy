@@ -45,3 +45,13 @@ Section-wise test plan for the `platform` module. Append new sections per task; 
 
 - Scope: unit (regression tests written first, failing).
 - Unit: `cloudbuild.yaml` builds the app image and the `migrator` target and pushes both tags; `.gcloudignore` includes `.gitignore` and excludes `evidences/`; the Dockerfile pins pnpm 9; `scripts/deploy.sh` falls back to `gcloud builds submit` when Docker is missing.
+
+## T39 — Site diagnostics: performance analytics and crash reports
+
+Plan: [docs/plans/platform/site-diagnostics.md](../plans/platform/site-diagnostics.md). Tests are written first and fail before the implementation exists.
+
+- Scope: unit, integration, and component, plus a local end-to-end run against a real database for the percentile queries.
+- Unit (`tests/unit/platform/`): `diagnostics-routes.test.ts` (ids, dates, and query strings reduced to patterns); `diagnostics-fingerprint.test.ts` (the same error groups together, a different top frame does not, line and column numbers do not split a group); `diagnostics-thresholds.test.ts` (Web Vitals ratings at their boundaries); `diagnostics-admin.test.ts` (the `ADMIN_EMAILS` list, case-insensitive, and the first-account fallback when it is unset); `diagnostics-client.test.ts` (batching, an immediate send for a crash, the breadcrumb cap, and no send loop when the beacon fails); `diagnostics-server.test.ts` (buffering and flushing; the `console.error` hook records only when handed an `Error`, always calls the original, and never recurses).
+- Integration (`tests/integration/platform/`): `diagnostics-ingest-route.test.ts` (accepts a valid batch signed in and signed out, refuses a cross-site origin, an oversized batch, and a malformed body, and truncates long fields); `diagnostics-performance-route.test.ts` and `diagnostics-crashes-route.test.ts` (shape, filters, grouping, resolve, export, clear, `403` for a non-administrator, `401` signed out); `with-auth-timing.test.ts` (a wrapped handler is timed with its route pattern and status, and its response is unchanged, including when recording fails); `cron-daily-diagnostics.test.ts` (old diagnostics are pruned by the daily job).
+- Component (`tests/component/platform/`): `diagnostics-performance.test.tsx` (tiles with ratings, tables, range switch, empty state); `diagnostics-crashes.test.tsx` (groups, filters, open detail, copy, download, resolve with rollback, clear through the confirm dialog, empty state); `dashboard-error.test.tsx` (the error screen reports the crash and still offers Try again).
+- Dependencies: mocked `@/lib/prisma` and `@/lib/auth/options`; no test database. The percentile SQL is exercised only in the local end-to-end run.
