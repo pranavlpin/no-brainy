@@ -29,6 +29,7 @@ export const expenseQuerySchema = z.object({
   tags: z.string().optional(),
   search: z.string().optional(),
   source: z.string().optional(),
+  importRef: z.string().optional(),
   sortBy: z.enum(['date', 'amount', 'name', 'createdAt']).default('date'),
   sortOrder: z.enum(['asc', 'desc']).default('desc'),
 })
