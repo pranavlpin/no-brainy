@@ -92,6 +92,8 @@ describe('POST /api/mcp', () => {
     expect(body.result.capabilities.tools).toBeDefined()
     expect(body.result.instructions).toContain('YYYY-MM-DD')
     expect(body.result.instructions).toContain('get_today')
+    expect(body.result.instructions).toContain('filed under Unknown')
+    expect(body.result.instructions).not.toMatch(/NoBrainy picks/)
   })
 
   it('lists the 24 tools with schemas and read or write annotations', async () => {
