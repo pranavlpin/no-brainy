@@ -1,7 +1,8 @@
 /**
  * In-memory stand-in for the Prisma delegates the OAuth and MCP code uses.
  * It implements only the query shapes that code relies on: equality and
- * range filters, `include` for to-one relations, and `none` for to-many.
+ * range filters, `include` for to-one relations, `none` and `some` for
+ * to-many, and `groupBy` with a row count.
  */
 type Row = Record<string, unknown>
 type Where = Record<string, unknown>
@@ -31,6 +32,7 @@ const CONFIG: Record<string, TableConfig> = {
     many: { tokens: { table: 'oAuthToken', fk: 'grantId' } },
   },
   oAuthToken: { one: { grant: { table: 'oAuthGrant', fk: 'grantId' } } },
+  mcpToolCall: { one: { grant: { table: 'oAuthGrant', fk: 'grantId' } } },
 }
 
 const comparable = (value: unknown) => (value instanceof Date ? value.getTime() : value)
@@ -50,8 +52,8 @@ export function createOAuthDb() {
       if (many) {
         const related = rows[many.table].filter((r) => r[many.fk] === row.id)
         const filter = cond as { none?: Where; some?: Where }
-        if (filter.none) return !related.some((r) => matches(many.table, r, filter.none))
-        if (filter.some) return related.some((r) => matches(many.table, r, filter.some))
+        if (filter.none && related.some((r) => matches(many.table, r, filter.none))) return false
+        if (filter.some && !related.some((r) => matches(many.table, r, filter.some))) return false
         return true
       }
       const value = row[key]
@@ -122,6 +124,7 @@ export function createOAuthDb() {
           where?: Where
           include?: Record<string, unknown>
           orderBy?: Record<string, 'asc' | 'desc'>
+          take?: number
         } = {}
       ) => {
         const found = find(args.where).map((r) => withIncludes(table, r, args.include))
@@ -132,7 +135,20 @@ export function createOAuthDb() {
             return dir === 'desc' ? -diff : diff
           })
         }
-        return found
+        return args.take === undefined ? found : found.slice(0, args.take)
+      },
+      groupBy: async ({ by, where }: { by: string[]; where?: Where; _count?: unknown }) => {
+        const groups = new Map<string, Row>()
+        for (const row of find(where)) {
+          const key = JSON.stringify(by.map((field) => row[field]))
+          const group = groups.get(key) ?? {
+            ...Object.fromEntries(by.map((field) => [field, row[field]])),
+            _count: { _all: 0 },
+          }
+          ;(group._count as { _all: number })._all += 1
+          groups.set(key, group)
+        }
+        return [...groups.values()]
       },
       count: async ({ where }: { where?: Where } = {}) => find(where).length,
       update: async ({ where, data }: { where: Where; data: Row }) => {
@@ -160,6 +176,7 @@ export function createOAuthDb() {
     oAuthAuthCode: delegate('oAuthAuthCode'),
     oAuthGrant: delegate('oAuthGrant'),
     oAuthToken: delegate('oAuthToken'),
+    mcpToolCall: delegate('mcpToolCall'),
     $transaction: async (arg: unknown) =>
       typeof arg === 'function'
         ? (arg as (tx: unknown) => Promise<unknown>)(db)

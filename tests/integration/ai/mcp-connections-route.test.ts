@@ -60,7 +60,8 @@ describe('/api/settings/mcp-connections', () => {
     expect(res.status).toBe(200)
     const { data } = await res.json()
     expect(data.url).toBe('https://nobrainy.com/api/mcp')
-    expect(data.connections.map((c: { id: string }) => c.id)).toEqual([ids.readOnly, ids.mine])
+    const usable = data.connections.filter((c: { status: string }) => c.status !== 'disconnected')
+    expect(usable.map((c: { id: string }) => c.id)).toEqual([ids.readOnly, ids.mine])
     expect(data.connections[0]).toMatchObject({ clientName: 'ChatGPT', canWrite: false })
     expect(data.connections[1]).toMatchObject({
       clientName: 'Claude',
@@ -68,6 +69,93 @@ describe('/api/settings/mcp-connections', () => {
       createdAt: '2026-12-20T00:00:00.000Z',
     })
     expect(JSON.stringify(data)).not.toContain('tokenHash')
+  })
+
+  it('gives each connection a status and its call count for the last 30 days', async () => {
+    await db.oAuthGrant.update({
+      where: { id: ids.mine },
+      data: { lastUsedAt: new Date('2026-12-28T05:58:00Z') },
+    })
+    const call = (grantId: string, createdAt: string, userId = TEST_USER.id) =>
+      db.mcpToolCall.create({
+        data: {
+          userId,
+          grantId,
+          tool: 'get_today',
+          ok: true,
+          errorKind: null,
+          durationMs: 20,
+          createdAt: new Date(createdAt),
+        },
+      })
+    await call(ids.mine, '2026-12-28T05:58:00Z')
+    await call(ids.mine, '2026-12-10T00:00:00Z')
+    await call(ids.mine, '2026-11-01T00:00:00Z')
+    await call(ids.theirs, '2026-12-28T05:00:00Z', 'u2')
+
+    const { GET } = await import('@/app/api/settings/mcp-connections/route')
+    const { data } = await (await GET(request('/api/settings/mcp-connections'))).json()
+    const byId = (id: string) => data.connections.find((c: { id: string }) => c.id === id)
+    expect(byId(ids.mine)).toMatchObject({
+      status: 'active',
+      calls30d: 2,
+      revokedAt: null,
+      disconnectedAt: null,
+    })
+    expect(byId(ids.readOnly)).toMatchObject({ status: 'never_used', calls30d: 0 })
+  })
+
+  it('lists an app disconnected in the last 30 days as disconnected, after the usable ones', async () => {
+    const claudeId = db.rows.oAuthGrant.find((g) => g.id === ids.mine)!.clientId
+    const grant = async (data: Record<string, unknown>) =>
+      (
+        await db.oAuthGrant.create({
+          data: {
+            userId: TEST_USER.id,
+            clientId: claudeId,
+            scope: SCOPE,
+            revokedAt: null,
+            ...data,
+          },
+        })
+      ).id as string
+    const expired = (grantId: string, expiresAt: string) =>
+      db.oAuthToken.create({
+        data: {
+          grantId,
+          kind: 'refresh',
+          tokenHash: `hash-${grantId}`,
+          expiresAt: new Date(expiresAt),
+        },
+      })
+    const longRevoked = await grant({ revokedAt: new Date('2026-11-01T00:00:00Z') })
+    const lapsed = await grant({})
+    await expired(lapsed, '2026-12-26T00:00:00Z')
+    const longLapsed = await grant({})
+    await expired(longLapsed, '2026-11-01T00:00:00Z')
+
+    const { GET } = await import('@/app/api/settings/mcp-connections/route')
+    const { data } = await (await GET(request('/api/settings/mcp-connections'))).json()
+    expect(data.connections.map((c: { id: string }) => c.id)).toEqual([
+      ids.readOnly,
+      ids.mine,
+      lapsed,
+      ids.revoked,
+    ])
+    expect(data.connections[2]).toMatchObject({
+      status: 'disconnected',
+      revokedAt: null,
+      disconnectedAt: '2026-12-26T00:00:00.000Z',
+    })
+    expect(data.connections[3]).toMatchObject({
+      status: 'disconnected',
+      revokedAt: '2026-12-21T00:00:00.000Z',
+      disconnectedAt: '2026-12-21T00:00:00.000Z',
+    })
+    const listed = JSON.stringify(data)
+    for (const hidden of [longRevoked, longLapsed, ids.dead, ids.theirs]) {
+      expect(listed).not.toContain(`"${hidden}"`)
+    }
   })
 
   it('requires a signed-in session', async () => {

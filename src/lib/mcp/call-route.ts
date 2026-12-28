@@ -4,7 +4,15 @@ import { publicOrigin } from '@/lib/oauth/urls'
 import type { AuthUser } from '@/lib/types/auth'
 
 /** A failure the assistant should read and can act on; becomes an `isError` tool result. */
-export class ToolError extends Error {}
+export class ToolError extends Error {
+  /** True when NoBrainy itself failed, so there is nothing for the assistant to correct. */
+  readonly internal: boolean
+
+  constructor(message: string, internal = false) {
+    super(message)
+    this.internal = internal
+  }
+}
 
 type RouteHandler = (req: NextRequest) => Promise<Response> | Response
 
@@ -68,6 +76,6 @@ export async function callRoute<T>(
     payload = null
   }
   const ok = res.ok && (payload as { success?: boolean } | null)?.success === true
-  if (!ok) throw new ToolError(failureMessage(payload, res.status))
+  if (!ok) throw new ToolError(failureMessage(payload, res.status), res.status >= 500)
   return (payload as { data: T }).data
 }

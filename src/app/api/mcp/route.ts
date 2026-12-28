@@ -1,7 +1,8 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { NextRequest } from 'next/server'
-import { WRITE_TOOL_NAMES } from '@/lib/mcp/registry'
+import { TOOL_NAMES, WRITE_TOOL_NAMES } from '@/lib/mcp/registry'
 import { buildServer } from '@/lib/mcp/server'
+import { recordToolCalls, settleCalls, type ToolOutcome } from '@/lib/mcp/usage'
 import { CORS_HEADERS, preflight } from '@/lib/oauth/http'
 import { hasScope, SCOPE_WRITE, SUPPORTED_SCOPES } from '@/lib/oauth/scopes'
 import { verifyAccessToken } from '@/lib/oauth/tokens'
@@ -33,17 +34,19 @@ function rpcError(
   })
 }
 
-/** Name of a write tool this request tries to call, if any. */
-function requestedWriteTool(body: unknown): string | null {
-  const messages = Array.isArray(body) ? body : [body]
-  for (const message of messages) {
+/**
+ * The tools this request calls, in order. A name NoBrainy does not offer is
+ * reported as "unknown", so text chosen by the caller is never stored.
+ */
+function requestedTools(body: unknown): string[] {
+  const names: string[] = []
+  for (const message of Array.isArray(body) ? body : [body]) {
     const call = message as { method?: unknown; params?: { name?: unknown } } | null
-    const name = call?.params?.name
-    if (call?.method === 'tools/call' && typeof name === 'string' && WRITE_TOOL_NAMES.has(name)) {
-      return name
-    }
+    if (call?.method !== 'tools/call') continue
+    const name = call.params?.name
+    names.push(typeof name === 'string' && TOOL_NAMES.has(name) ? name : 'unknown')
   }
-  return null
+  return names
 }
 
 /**
@@ -74,8 +77,14 @@ export async function POST(req: NextRequest) {
     return rpcError(400, -32700, 'Parse error: Invalid JSON')
   }
 
-  const writeTool = requestedWriteTool(body)
+  const started = performance.now()
+  const elapsed = () => performance.now() - started
+  const tools = requestedTools(body)
+  const writeTool = tools.find((name) => WRITE_TOOL_NAMES.has(name))
   if (writeTool && !hasScope(auth.scope, SCOPE_WRITE)) {
+    await recordToolCalls(auth, [
+      { tool: writeTool, ok: false, errorKind: 'scope', durationMs: elapsed() },
+    ])
     return rpcError(403, -32003, `Write access is needed to use ${writeTool}.`, {
       'WWW-Authenticate': challenge({
         error: 'insufficient_scope',
@@ -84,7 +93,8 @@ export async function POST(req: NextRequest) {
     })
   }
 
-  const server = buildServer(auth)
+  const outcomes: ToolOutcome[] = []
+  const server = buildServer(auth, outcomes)
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
@@ -92,11 +102,13 @@ export async function POST(req: NextRequest) {
   try {
     await server.connect(transport)
     const res = await transport.handleRequest(req, { parsedBody: body })
+    await recordToolCalls(auth, settleCalls(tools, outcomes, elapsed()))
     const headers = new Headers(res.headers)
     for (const [key, value] of Object.entries(CORS_HEADERS)) headers.set(key, value)
     return new Response(res.body, { status: res.status, headers })
   } catch (error) {
     console.error('[mcp]', error)
+    await recordToolCalls(auth, settleCalls(tools, outcomes, elapsed(), 'internal'))
     return rpcError(500, -32603, 'Internal error')
   } finally {
     void server.close().catch(() => undefined)

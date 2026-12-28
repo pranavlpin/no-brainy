@@ -16,6 +16,9 @@ export const ALL_TOOLS: AnyTool[] = [
   ...lookupTools,
 ]
 
+/** Name of every tool the endpoint offers. */
+export const TOOL_NAMES: ReadonlySet<string> = new Set(ALL_TOOLS.map((tool) => tool.name))
+
 /** Names of the tools that change data and therefore need the write scope. */
 export const WRITE_TOOL_NAMES: ReadonlySet<string> = new Set(
   ALL_TOOLS.filter((tool) => tool.access === 'write').map((tool) => tool.name)
