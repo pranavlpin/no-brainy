@@ -5,7 +5,7 @@ import { checkAuthorizeRequest, pickAuthorizeParams } from '@/lib/oauth/authoriz
 import { redirectHost } from '@/lib/oauth/redirects'
 
 export const metadata = {
-  title: 'Connect an app - NoBrainy',
+  title: 'Connect an app',
 }
 
 export const dynamic = 'force-dynamic'

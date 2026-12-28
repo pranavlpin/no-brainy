@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Check, ChevronDown, Copy, Plug, Unplug } from 'lucide-react'
-import { AnimatePresence, Collapse, StaggerItem, StaggerList } from '@/components/motion'
+import { AnimatePresence, Collapse, FadeIn, StaggerItem, StaggerList } from '@/components/motion'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -27,7 +27,7 @@ const HOW_TO = [
     id: 'chatgpt',
     label: 'Connect ChatGPT',
     steps: [
-      'In ChatGPT on the web, turn on developer mode, open Plugins, and choose Add custom MCP server.',
+      'In ChatGPT on the web, turn on developer mode, then add a custom MCP server.',
       'Paste the address above as the server URL and choose OAuth for authentication.',
       'Confirm, sign in to NoBrainy if asked, then choose Allow.',
       'ChatGPT asks before each change it makes. Some ChatGPT plans allow reading only.',
@@ -227,24 +227,28 @@ export function McpConnections() {
               <p className="font-mono text-xs uppercase tracking-wider text-retro-dark/70">
                 Connected apps
               </p>
-              {data.connections.length === 0 ? (
-                <p data-testid="mcp-connections-empty" className="mt-2 text-sm text-retro-dark/60">
+              {/* The list stays mounted when empty so the last row can animate out. */}
+              <StaggerList className="mt-1 divide-y divide-retro-dark/10">
+                <AnimatePresence initial={false}>
+                  {data.connections.map((connection) => (
+                    <ConnectionRow
+                      key={connection.id}
+                      connection={connection}
+                      today={today}
+                      timezone={timezone}
+                      onRevoke={setTarget}
+                    />
+                  ))}
+                </AnimatePresence>
+              </StaggerList>
+              {data.connections.length === 0 && (
+                <FadeIn
+                  rise={4}
+                  data-testid="mcp-connections-empty"
+                  className="mt-1 text-sm text-retro-dark/60"
+                >
                   Nothing is connected yet.
-                </p>
-              ) : (
-                <StaggerList className="mt-1 divide-y divide-retro-dark/10">
-                  <AnimatePresence initial={false}>
-                    {data.connections.map((connection) => (
-                      <ConnectionRow
-                        key={connection.id}
-                        connection={connection}
-                        today={today}
-                        timezone={timezone}
-                        onRevoke={setTarget}
-                      />
-                    ))}
-                  </AnimatePresence>
-                </StaggerList>
+                </FadeIn>
               )}
             </div>
           )}
