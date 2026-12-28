@@ -94,13 +94,13 @@ describe('POST /api/mcp', () => {
     expect(body.result.instructions).toContain('get_today')
   })
 
-  it('lists the 16 tools with schemas and read or write annotations', async () => {
+  it('lists the 24 tools with schemas and read or write annotations', async () => {
     const { POST } = await import('@/app/api/mcp/route')
     const { token } = await connect(db)
     const { res, body } = await rpc(POST, token, 'tools/list')
     expect(res.status).toBe(200)
     const tools: any[] = body.result.tools
-    expect(tools).toHaveLength(16)
+    expect(tools).toHaveLength(24)
     for (const tool of tools) {
       expect(tool.description.length).toBeGreaterThan(30)
       expect(tool.inputSchema.type).toBe('object')

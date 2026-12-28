@@ -1,4 +1,5 @@
 import { captureTools } from '@/lib/mcp/tools/capture'
+import { expenseTools } from '@/lib/mcp/tools/expenses'
 import { lookupTools } from '@/lib/mcp/tools/lookup'
 import { noteTools } from '@/lib/mcp/tools/notes'
 import { plannerTools } from '@/lib/mcp/tools/planner'
@@ -11,6 +12,7 @@ export const ALL_TOOLS: AnyTool[] = [
   ...taskTools,
   ...noteTools,
   ...captureTools,
+  ...expenseTools,
   ...lookupTools,
 ]
 

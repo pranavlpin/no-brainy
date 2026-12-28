@@ -169,8 +169,8 @@ export function McpConnections() {
         <div className="min-w-0 flex-1">
           <h3 className="text-lg font-semibold text-retro-dark">Connect Claude or ChatGPT</h3>
           <p className="mt-1 text-sm text-retro-dark/60">
-            Add NoBrainy as a connector and ask your assistant to add a task, save a note, or plan
-            your day. It works with your real workspace and cannot delete anything.
+            Add NoBrainy as a connector and ask your assistant to add a task, log an expense, save a
+            note, or plan your day. It works with your real workspace and cannot delete anything.
           </p>
 
           <div className="mt-4">

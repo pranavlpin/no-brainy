@@ -75,7 +75,7 @@ Plan: [docs/plans/ai/mcp-expense-tools.md](../plans/ai/mcp-expense-tools.md). Te
 
 ### Dependencies
 
-Mocked `@/lib/prisma` with an in-memory expense and category store (`tests/integration/ai/expense-db.ts`), plus the T35 helpers.
+Mocked `@/lib/prisma` with an in-memory expense and category store (`tests/integration/expenses/expense-db.ts`, shared with the expense route test), plus the T35 helpers.
 
 ---
 

@@ -10,7 +10,7 @@ type RouteHandler = (req: NextRequest) => Promise<Response> | Response
 
 /** One in-process call to an API route handler. */
 export interface RouteCall {
-  method?: 'GET' | 'POST' | 'PUT'
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH'
   path: string
   query?: Record<string, string | number | boolean | null | undefined>
   body?: unknown

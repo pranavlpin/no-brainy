@@ -1,6 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { compactNote, compactTask, compactToday } from '@/lib/mcp/shape'
+import {
+  compactExpense,
+  compactExpenseCategory,
+  compactNote,
+  compactTask,
+  compactToday,
+} from '@/lib/mcp/shape'
 import type { TodayPayload } from '@/lib/planner/today'
 import type { NoteResponse } from '@/lib/types/notes'
 import type { TaskResponse } from '@/lib/types/tasks'
@@ -119,5 +125,68 @@ describe('compact MCP projections', () => {
     expect(today.dueToday).toEqual([])
     expect(today.leftovers.map((t) => t.id)).toEqual(['t4'])
     expect(JSON.stringify(today)).not.toContain('userId')
+  })
+})
+
+describe('compact MCP expense projections', () => {
+  const category = {
+    id: 'c1',
+    userId: 'u1',
+    name: 'Grocery',
+    slug: 'grocery',
+    icon: 'tag',
+    color: '#6B7280',
+    isDefault: true,
+    sortOrder: 2,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    expenseCount: 12,
+  }
+  const expense = {
+    id: 'e1',
+    userId: 'u1',
+    categoryId: 'c1',
+    name: 'Zepto order',
+    amount: 320.5,
+    date: '2026-12-20',
+    tags: [],
+    notes: null,
+    source: 'manual',
+    importRef: null,
+    createdAt: '2026-12-20T05:00:00.000Z',
+    updatedAt: '2026-12-20T05:00:00.000Z',
+    category,
+  }
+
+  it('names the category and drops internals and empty values', () => {
+    expect(compactExpense(expense)).toEqual({
+      id: 'e1',
+      name: 'Zepto order',
+      amount: 320.5,
+      date: '2026-12-20',
+      category: 'Grocery',
+    })
+  })
+
+  it('keeps tags and notes when present, and takes the category name when the row has none', () => {
+    const bare = { ...expense, category: undefined, tags: ['home'], notes: 'weekly' }
+    expect(compactExpense(bare, 'Cabs')).toEqual({
+      id: 'e1',
+      name: 'Zepto order',
+      amount: 320.5,
+      date: '2026-12-20',
+      category: 'Cabs',
+      tags: ['home'],
+      notes: 'weekly',
+    })
+  })
+
+  it('gives a category its id, name, slug, and expense count', () => {
+    expect(compactExpenseCategory(category)).toEqual({
+      id: 'c1',
+      name: 'Grocery',
+      slug: 'grocery',
+      expenseCount: 12,
+    })
   })
 })

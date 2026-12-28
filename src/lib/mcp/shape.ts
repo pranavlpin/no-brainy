@@ -1,6 +1,7 @@
 import { keyFromDbDate } from '@/lib/dates'
 import { planCapacity } from '@/lib/planner/capacity'
 import type { TodayPayload } from '@/lib/planner/today'
+import type { ExpenseCategoryResponse, ExpenseResponse } from '@/lib/types/expenses'
 import type { GoalResponse } from '@/lib/types/goals'
 import type { CaptureResponse } from '@/lib/types/inbox'
 import type { NoteResponse } from '@/lib/types/notes'
@@ -190,5 +191,28 @@ export function compactSearchResult(result: SearchResult) {
     excerpt: result.excerpt,
     tags: result.tags,
     updatedAt: result.updatedAt,
+  })
+}
+
+/** Trim an expense. The category is given by name; pass it when the row does not carry one. */
+export function compactExpense(expense: ExpenseResponse, categoryName?: string) {
+  return prune({
+    id: expense.id,
+    name: expense.name,
+    amount: expense.amount,
+    date: expense.date,
+    category: expense.category?.name ?? categoryName,
+    tags: expense.tags,
+    notes: expense.notes,
+  })
+}
+
+/** Trim an expense category to what is needed to file an expense under it. */
+export function compactExpenseCategory(category: ExpenseCategoryResponse) {
+  return prune({
+    id: category.id,
+    name: category.name,
+    slug: category.slug,
+    expenseCount: category.expenseCount,
   })
 }

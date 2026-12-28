@@ -16,6 +16,9 @@ const READ = [
   'list_projects',
   'list_inbox',
   'search',
+  'list_expense_categories',
+  'list_expenses',
+  'get_expense_summary',
 ]
 const WRITE = [
   'create_task',
@@ -25,13 +28,18 @@ const WRITE = [
   'plan_today',
   'triage_task',
   'capture',
+  'add_expense',
+  'add_expenses',
+  'update_expense',
+  'set_expenses_category',
+  'categorize_expenses',
 ]
 
 describe('MCP tool registry', () => {
-  it('registers exactly the 16 planned tools, each once', () => {
+  it('registers exactly the 24 planned tools, each once', () => {
     const names = ALL_TOOLS.map((tool) => tool.name)
     expect([...names].sort()).toEqual([...READ, ...WRITE].sort())
-    expect(new Set(names).size).toBe(16)
+    expect(new Set(names).size).toBe(24)
   })
 
   it('marks every tool as read or write, matching the plan', () => {
