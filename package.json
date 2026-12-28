@@ -32,6 +32,7 @@
     "@codemirror/state": "^6.5.2",
     "@codemirror/view": "^6.36.5",
     "@google-cloud/storage": "^7.19.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@prisma/client": "^5.22.0",
     "@radix-ui/react-dialog": "1",
     "@radix-ui/react-tooltip": "1",
