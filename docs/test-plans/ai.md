@@ -38,12 +38,18 @@ Plan: [docs/plans/ai/mcp-server.md](../plans/ai/mcp-server.md). All tests are wr
 
 ### Component
 
-- `oauth-consent.test.tsx`: shows the app name and the redirect host, posts every request parameter back, and offers Deny before Allow in tab order.
-- `mcp-connections.test.tsx`: shows the connector address with a copy button, lists connections by test id, and revoke removes the row at once and restores it when the request fails.
+- `oauth-consent.test.tsx`: shows the app name, the redirect host, and who is signed in; lists write access only when it was requested; posts every request parameter back; and offers Deny before Allow in tab order.
+- `mcp-connections.test.tsx`: shows the connector address with a working copy button, lists connections by test id with their access and last use, shows the empty state, expands the per-assistant instructions, and disconnect removes the row at once, restores it when the request fails, and keeps it gone when the request succeeds.
 
 ### Dependencies
 
 Mocks only: `@/lib/prisma`, `@/lib/auth/options`, and the React Query hooks in component tests. No test database.
+
+### Manual and end-to-end checks
+
+- Local end-to-end run with the MCP SDK client against a dev server and a throwaway database: discovery, registration, PKCE, consent, token exchange, all 16 tools, refresh, and disconnect.
+- Browser walk-through of the consent screen and the Settings section.
+- After deploy: connect from Claude and from ChatGPT and create a task, save a note, and plan today from each.
 
 ### Results
 

@@ -28,7 +28,8 @@ Genuinely new work; no plan is superseded. Two existing behaviors are relied on 
 ### 1. MCP endpoint: `POST /api/mcp`
 
 - Stateless Streamable HTTP using the SDK's fetch-style transport (`sessionIdGenerator: undefined`, `enableJsonResponse: true`). Every request stands alone, so it works on Cloud Run with any number of instances. `GET` and `DELETE` answer `405`.
-- Bearer token only; the session cookie is never accepted here. Missing, expired, or revoked token: `401` with the `resource_metadata` pointer, which is what starts sign-in in both clients. Token without the needed scope: `403` with `error="insufficient_scope"`.
+- Bearer token only; the session cookie is never accepted here. Missing, expired, or revoked token: `401` with the `resource_metadata` pointer and the supported scopes, which is what starts sign-in in both clients. Token without the needed scope: `403` with `error="insufficient_scope"`.
+- CORS is open on this endpoint and on the public OAuth endpoints (metadata, registration, token). None of them reads a cookie, and browser-based MCP clients need it.
 - The server's `instructions` give the assistant a short primer: dates are `YYYY-MM-DD` in the user's timezone, a planned day is different from a due date, focus holds at most three tasks, call `get_today` before planning.
 
 ### 2. Tools (16 in this task)
@@ -58,34 +59,36 @@ No tool deletes anything in this task.
 
 ### 3. OAuth authorization server
 
-- `GET /.well-known/oauth-protected-resource` (and the `/api/mcp` path variant): resource `<origin>/api/mcp`, authorization server `<origin>`, scopes `nobrainy:read`, `nobrainy:write`.
+- `GET /.well-known/oauth-protected-resource` (and the `/api/mcp` path variant): resource `<origin>/api/mcp`, authorization server `<origin>`, scopes `nobrainy:read`, `nobrainy:write`, and `resource_name` "NoBrainy".
 - `GET /.well-known/oauth-authorization-server`: endpoints below, `S256` only, public clients (`none`), grants `authorization_code` and `refresh_token`, and `authorization_response_iss_parameter_supported: true` (RFC 9207, which also gives ChatGPT its stable redirect URI).
-- `POST /api/oauth/register`: public clients only. Every redirect URI must be on the allowlist: `https://claude.ai/api/mcp/auth_callback`, `https://chatgpt.com/connector_platform_oauth_redirect`, `https://chatgpt.com/connector/oauth/<id>`, and loopback `http://localhost` / `http://127.0.0.1` on any port (Claude Code, MCP Inspector). Optional env `MCP_EXTRA_REDIRECT_URIS` adds more. A client that never completes sign-in is pruned after 24 hours.
-- `GET /oauth/authorize`: the consent page. Validates client, exact redirect URI (loopback ports ignored), `response_type=code`, PKCE challenge, scopes, and `resource`. Signed-out visitors go through `/login` and come back.
-- `POST /api/oauth/authorize`: the Allow / Deny decision (session cookie). Allow issues a single-use code valid for 5 minutes and redirects with `code`, `state`, and `iss`.
+- `POST /api/oauth/register`: public clients only. Every redirect URI must be on the allowlist: `https://claude.ai/api/mcp/auth_callback`, `https://chatgpt.com/connector_platform_oauth_redirect`, `https://chatgpt.com/connector/oauth/<id>`, and loopback `http://localhost` / `http://127.0.0.1` on any port (Claude Code, MCP Inspector). Optional env `MCP_EXTRA_REDIRECT_URIS` adds more. A client that never completes sign-in is pruned after 24 hours, and registration is capped at 30 new clients an hour.
+- `GET /oauth/authorize`: the consent page. Validates client, exact redirect URI (loopback ports ignored), `response_type=code`, PKCE challenge, scopes, and `resource`. Signed-out visitors go through `/login` and come back. The page is served with `X-Frame-Options: DENY` and `frame-ancestors 'none'`, so it cannot be shown inside another site.
+- `POST /api/oauth/authorize`: the Allow / Deny decision (session cookie). It re-validates the whole request, refuses a post whose `Origin` is another site, and answers with a `303`. Allow issues a single-use code valid for 5 minutes and redirects with `code`, `state`, and `iss`.
 - `POST /api/oauth/token`: form-encoded. Exchanges a code (PKCE verified, redirect URI matched, single use) or rotates a refresh token. Standard error codes, `invalid_grant` for anything stale.
-- Tokens are opaque random strings; only SHA-256 hashes are stored. Access tokens last 1 hour, refresh tokens 90 days and slide on each use. Replaying a used refresh token revokes that connection.
+- Tokens are opaque random strings; only SHA-256 hashes are stored. Access tokens last 1 hour, refresh tokens 90 days and slide on each use. Replaying a used refresh token revokes that connection, except within 60 seconds of its first use, when the retry gets a fresh pair (a client whose response was lost retries, and that must not disconnect it). Exchanging an authorization code twice also revokes the connection it created.
 - Issuer and resource URLs come from `NEXTAUTH_URL`, which is already required.
 
 ### 4. Settings: "Connect Claude or ChatGPT"
 
-A new Settings section shows the connector URL with a copy button, three-step instructions for each assistant, and the list of connected apps (name, connected on, last used) with Revoke. Revoking is optimistic with rollback and takes effect on the app's next call.
+A new Settings section, "AI assistants", shows the connector URL with a copy button, short instructions for each assistant that expand on demand, and the list of connected apps (name, read or read-and-write, connected on, last used), each with a Disconnect button. Disconnecting revokes the connection; it is optimistic with rollback and takes effect on the app's next call. A connection is listed while it can still be used: not revoked, and holding an unexpired token.
 
 ## Scope and affected files
 
 New unless marked.
 
 - `src/app/api/mcp/route.ts`
-- `src/lib/mcp/server.ts` (builds the per-request server), `src/lib/mcp/call-route.ts` (in-process route call and error mapping), `src/lib/mcp/tools/{tasks,notes,planner,capture,lookup}.ts`, `src/lib/mcp/registry.ts`
-- `src/lib/auth/principal.ts` (`AsyncLocalStorage` holding the current MCP user); `src/lib/auth/middleware.ts` (changed: two lines in `getAuthUser`)
-- `src/lib/oauth/{tokens,pkce,redirects,clients,metadata,urls}.ts`
+- `src/lib/mcp/server.ts` (builds the per-request server), `src/lib/mcp/call-route.ts` (in-process route call and error mapping), `src/lib/mcp/tool.ts` (tool definition type), `src/lib/mcp/dates.ts` (`today` / `tomorrow` / date-key inputs), `src/lib/mcp/shape.ts` (compact results), `src/lib/mcp/tools/{tasks,notes,planner,capture,lookup}.ts`, `src/lib/mcp/registry.ts`
+- `src/lib/auth/principal.ts` (`AsyncLocalStorage` holding the current MCP user); `src/lib/auth/middleware.ts` (changed: `getAuthUser` returns the principal first)
+- `src/lib/oauth/{urls,scopes,pkce,redirects,http,metadata,tokens,clients,authorize,grants}.ts`
 - `src/app/.well-known/oauth-protected-resource/[[...path]]/route.ts`, `src/app/.well-known/oauth-authorization-server/route.ts`
 - `src/app/api/oauth/{register,authorize,token}/route.ts`
-- `src/app/oauth/authorize/page.tsx`, `src/components/ai/oauth-consent.tsx`
-- `src/app/api/settings/mcp-connections/route.ts`, `src/app/api/settings/mcp-connections/[id]/route.ts`, `src/hooks/use-mcp-connections.ts`, `src/components/ai/mcp-connections.tsx`; `src/app/(dashboard)/settings/page.tsx` (changed: renders the new section)
-- `prisma/schema.prisma` (changed) and migration `add_mcp_oauth`
+- `src/app/(auth)/oauth/authorize/page.tsx` (inside the `(auth)` route group so it reuses the login card layout; the URL is still `/oauth/authorize`), `src/components/ai/oauth-consent.tsx`
+- `next.config.js` (changed: anti-framing headers for `/oauth/authorize`)
+- `src/app/api/settings/mcp-connections/route.ts`, `src/app/api/settings/mcp-connections/[id]/route.ts`, `src/hooks/use-mcp-connections.ts`, `src/lib/types/mcp.ts`, `src/components/ai/mcp-connections.tsx`; `src/app/(dashboard)/settings/page.tsx` (changed: renders the new section)
+- `prisma/schema.prisma` (changed) and migration `20261228100000_add_mcp_oauth`
 - `.env.example` (changed: optional `MCP_EXTRA_REDIRECT_URIS`), `README.md` (changed: how to connect)
 - `docs/tasks/ai.md`, `docs/test-plans/ai.md` (both new ledgers)
+- Test helpers: `tests/integration/ai/oauth-db.ts` (in-memory stand-in for the four OAuth tables), `tests/integration/ai/mcp-client.ts` (JSON-RPC calls against the route)
 
 ## Dependencies
 
@@ -111,9 +114,9 @@ Expired codes and tokens are pruned when new tokens are issued; no new cron. Rea
 
 ## Test-id strategy and accessibility
 
-- `oauth-consent`, `oauth-consent-client`, `oauth-consent-allow`, `oauth-consent-deny`
-- `mcp-connections`, `mcp-url`, `mcp-url-copy`, `mcp-connection-${grant.id}`, `mcp-connection-revoke-${grant.id}`
-- Allow and Deny are real buttons in a labelled form; Deny is first in tab order. Revoke opens the existing confirm dialog and carries an `aria-label` naming the app. Tests locate these boundaries by test id.
+- `oauth-consent`, `oauth-consent-client`, `oauth-consent-redirect`, `oauth-consent-scope-read`, `oauth-consent-scope-write`, `oauth-consent-allow`, `oauth-consent-deny`; `oauth-problem` when the request cannot continue
+- `mcp-connections`, `mcp-url`, `mcp-url-copy`, `mcp-howto-${assistant}`, `mcp-howto-${assistant}-steps`, `mcp-connections-empty`, `mcp-connection-${grant.id}`, `mcp-connection-revoke-${grant.id}`
+- Allow and Deny are real submit buttons in a labelled form that posts without script; Deny is first in tab order. Disconnect opens the existing confirm dialog and carries an `aria-label` naming the app. The instruction toggles carry `aria-expanded` and `aria-controls`. Tests locate these boundaries by test id.
 
 ## Security notes
 
@@ -124,16 +127,20 @@ Expired codes and tokens are pruned when new tokens are issued; no new cron. Rea
 ## Risks and open questions
 
 - **ChatGPT plan limits.** Custom MCP servers need ChatGPT developer mode. OpenAI's own pages disagree on whether Plus and Pro accounts get write tools or only Business, Enterprise, and Edu. If write tools are withheld on the owner's plan, ChatGPT will be read-only until OpenAI changes that; nothing on our side fixes it. Claude custom connectors are available on every plan.
-- **Exact public origin.** OAuth compares issuer and resource strings byte for byte, so production `NEXTAUTH_URL` must be exactly the address typed into the connector (`https://nobrainy.com` versus `https://www.nobrainy.com`). To be checked in Secret Manager before deploy.
-- **`.well-known` folder.** Next.js serves route handlers from a dot-prefixed app folder; if the build disagrees, the fallback is two rewrites in `next.config.js`.
+- **Exact public origin.** OAuth compares issuer and resource strings byte for byte, so production `NEXTAUTH_URL` must be exactly the address typed into the connector. Resolved on 2026-12-28: `src/app/layout.tsx` and `src/app/sitemap.ts` use `https://nobrainy.com`, and the production `NEXTAUTH_URL` secret holds the same value.
+- **`.well-known` folder.** Next.js serves route handlers from a dot-prefixed app folder. Confirmed: the production build lists both `/.well-known/…` routes and the dev server answers them, so no rewrite is needed.
 - **Size.** Roughly 3,000 lines with tests. Commit series: dependency; schema and migration; OAuth server; MCP endpoint and principal; tools by module; Settings and consent UI; docs.
 - **Client caching.** Clients cache discovery for about five minutes and tool lists for longer; later tool changes may need a reconnect.
 
-## Rulings needed with approval
+## Rulings
 
-1. Add `@modelcontextprotocol/sdk` (recommended), rather than hand-writing the protocol.
-2. The 16 tools above with no delete tools (recommended), rather than a smaller or larger first set.
-3. The public address of the connector: `https://nobrainy.com/api/mcp`, or the `www` host.
+Asked with the plan and answered by the owner on 2026-12-28 ("Go ahead. Approved." and "Rest all assumptions are fine."); recorded in [docs/tasks/ai.md](../../tasks/ai.md).
+
+1. `@modelcontextprotocol/sdk` is added, rather than hand-writing the protocol.
+2. The 16 tools above, with no delete tools.
+3. The public address of the connector is `https://nobrainy.com/api/mcp`, read from the repository and the production `NEXTAUTH_URL` as the owner instructed.
+
+Push, PR, merge, and deploy are not covered by the approval.
 
 ## Out of scope
 
@@ -149,4 +156,8 @@ Reviews, goal and project writes, expenses, budgets, stash, flashcards, books, w
 
 ## Rollout and verification
 
-Locally: MCP Inspector and Claude Code against `http://localhost:3000/api/mcp`, full sign-in and one call per tool. After deploy: add the URL in Claude (Settings → Connectors → Add custom connector) and in ChatGPT (developer mode → Add custom MCP server, OAuth), then create a task, save a note, and plan today from each.
+**Done locally (2026-12-28).** A dev server on a throwaway database, driven by the MCP SDK's own client (the client library MCP Inspector and Claude Code are built on) acting as the assistant and a cookie jar acting as the owner's browser: discovery from the `401`, registration, PKCE, the consent page, the Allow decision, the token exchange, all 16 tools, refresh, and disconnect. 58 checks, all passing. The consent screen and the Settings section were also walked through in a real browser: login round trip, Allow, the connection appearing in Settings, and Disconnect.
+
+**Deploy.** No new environment variable or infrastructure. The existing migration job applies `20261228100000_add_mcp_oauth` (four new tables, nothing existing is altered) before the new revision serves traffic.
+
+**After deploy.** Add `https://nobrainy.com/api/mcp` in Claude (Settings → Connectors → Add custom connector) and in ChatGPT (developer mode → add a custom MCP server, OAuth), then create a task, save a note, and plan today from each. This is the one check that cannot be made before the endpoint is public, because both assistants call it from their own servers.

@@ -130,6 +130,27 @@ Connect your OpenAI API key to unlock:
 - **Daily review summaries** with mood analysis
 - **Auto-categorization** of imported expenses
 
+### Use NoBrainy from Claude or ChatGPT (MCP)
+
+NoBrainy is also a remote [Model Context Protocol](https://modelcontextprotocol.io) server, so an AI assistant can work with your workspace: "add a task for tomorrow", "save this as a note", "plan my day".
+
+- **Connector address:** `<your NoBrainy URL>/api/mcp`, for example `https://nobrainy.com/api/mcp`. Settings → AI assistants shows it with a copy button.
+- **Claude:** Settings → Connectors → Add custom connector, paste the address, choose Connect, then Allow.
+- **ChatGPT:** turn on developer mode, add a custom MCP server with the address, pick OAuth, then Allow. ChatGPT asks before each change, and some ChatGPT plans allow reading only.
+- **Claude Code:** `claude mcp add --transport http nobrainy <your NoBrainy URL>/api/mcp`, then `/mcp` to sign in.
+
+Sign-in is OAuth 2.1 with PKCE against your NoBrainy account; no API key is involved. The assistant gets 16 tools:
+
+| Area    | Tools                                                    |
+| ------- | -------------------------------------------------------- |
+| Today   | `get_today`, `plan_today`, `triage_task`                 |
+| Tasks   | `list_tasks`, `get_task`, `create_task`, `update_task`   |
+| Notes   | `search_notes`, `get_note`, `create_note`, `update_note` |
+| Inbox   | `capture`, `list_inbox`                                  |
+| Look-up | `list_goals`, `list_projects`, `search`                  |
+
+No tool deletes anything. Connected apps are listed in Settings → AI assistants, where each can be disconnected; a disconnected app loses access on its next request. The address is built from `NEXTAUTH_URL`, which must be exactly the public URL people type into the connector.
+
 ### Global Search
 
 Universal full-text search across notes, tasks, books, flashcards, and all other modules. Keyword-based search powered by PostgreSQL tsvector with GIN indexes.
@@ -189,16 +210,17 @@ pnpm dev                       # Start dev server at localhost:3000
 
 ### Environment Variables
 
-| Variable               | Description                                                                        | Required |
-| ---------------------- | ---------------------------------------------------------------------------------- | -------- |
-| `DATABASE_URL`         | PostgreSQL connection string                                                       | Yes      |
-| `NEXTAUTH_URL`         | Base URL (e.g., `http://localhost:3000`)                                           | Yes      |
-| `NEXTAUTH_SECRET`      | Random secret — generate with `openssl rand -base64 32`                            | Yes      |
-| `GOOGLE_CLIENT_ID`     | Google OAuth client ID                                                             | Optional |
-| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret                                                         | Optional |
-| `NEXT_PUBLIC_GA_ID`    | Google Analytics measurement ID                                                    | Optional |
-| `OMDB_API_KEY`         | OMDB API key for movie/show metadata ([free](https://www.omdbapi.com/apikey.aspx)) | Optional |
-| `CRON_SECRET`          | Bearer token for `POST /api/cron/daily` scheduled nudges                           | Optional |
+| Variable                  | Description                                                                        | Required |
+| ------------------------- | ---------------------------------------------------------------------------------- | -------- |
+| `DATABASE_URL`            | PostgreSQL connection string                                                       | Yes      |
+| `NEXTAUTH_URL`            | Base URL (e.g., `http://localhost:3000`)                                           | Yes      |
+| `NEXTAUTH_SECRET`         | Random secret — generate with `openssl rand -base64 32`                            | Yes      |
+| `GOOGLE_CLIENT_ID`        | Google OAuth client ID                                                             | Optional |
+| `GOOGLE_CLIENT_SECRET`    | Google OAuth client secret                                                         | Optional |
+| `NEXT_PUBLIC_GA_ID`       | Google Analytics measurement ID                                                    | Optional |
+| `OMDB_API_KEY`            | OMDB API key for movie/show metadata ([free](https://www.omdbapi.com/apikey.aspx)) | Optional |
+| `CRON_SECRET`             | Bearer token for `POST /api/cron/daily` scheduled nudges                           | Optional |
+| `MCP_EXTRA_REDIRECT_URIS` | Extra OAuth redirect URIs allowed to connect to `/api/mcp`, comma-separated        | Optional |
 
 ## Project Structure
 
