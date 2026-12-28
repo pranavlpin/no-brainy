@@ -19,7 +19,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { SidebarOrderSettings } from '@/components/settings/sidebar-order'
 import { CoreBackupSection } from '@/components/settings/core-backup'
 import { PersonalSetup } from '@/components/settings/personal-setup'
-import { McpConnections } from '@/components/ai/mcp-connections'
+import { AssistantsCard } from '@/components/ai/assistants-card'
 import { PageHeader } from '@/components/ui/workspace-states'
 import {
   useApiKeyStatus,
@@ -539,7 +539,7 @@ export default function SettingsPage() {
       {/* Use NoBrainy from Claude or ChatGPT */}
       <section id="ai-assistants">
         <h2 className="font-display mb-4 text-lg font-semibold text-retro-dark">AI assistants</h2>
-        <McpConnections />
+        <AssistantsCard />
       </section>
 
       {/* Personal setup */}

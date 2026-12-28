@@ -21,6 +21,10 @@ const listing = {
         canWrite: true,
         createdAt: '2026-12-20T05:00:00.000Z',
         lastUsedAt: '2026-12-27T05:00:00.000Z',
+        status: 'active',
+        revokedAt: null,
+        disconnectedAt: null,
+        calls30d: 12,
       },
       {
         id: 'g2',
@@ -28,10 +32,22 @@ const listing = {
         canWrite: false,
         createdAt: '2026-12-22T05:00:00.000Z',
         lastUsedAt: null,
+        status: 'never_used',
+        revokedAt: null,
+        disconnectedAt: null,
+        calls30d: 0,
       },
     ],
   },
 }
+
+const disconnected = (id: string) => ({
+  ...listing.data.connections[0],
+  id,
+  status: 'disconnected',
+  revokedAt: '2026-12-26T05:00:00.000Z',
+  disconnectedAt: '2026-12-26T05:00:00.000Z',
+})
 
 function renderSection() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -70,6 +86,27 @@ describe('McpConnections (Settings: Connect Claude or ChatGPT)', () => {
     expect(screen.getByTestId('mcp-connection-revoke-g1')).toHaveAccessibleName('Disconnect Claude')
   })
 
+  it('shows a status for each app and how much it was used', async () => {
+    apiClient.mockResolvedValue(listing)
+    renderSection()
+    expect(await screen.findByTestId('mcp-connection-status-g1')).toHaveTextContent('Active')
+    expect(screen.getByTestId('mcp-connection-status-g2')).toHaveTextContent('Never used')
+    expect(screen.getByTestId('mcp-connection-g1')).toHaveTextContent(
+      /12 calls in the last 30 days/i
+    )
+  })
+
+  it('lists a disconnected app as disconnected, with no Disconnect button', async () => {
+    apiClient.mockResolvedValue({
+      success: true,
+      data: { url: URL, connections: [...listing.data.connections, disconnected('g3')] },
+    })
+    renderSection()
+    expect(await screen.findByTestId('mcp-connection-status-g3')).toHaveTextContent('Disconnected')
+    expect(screen.queryByTestId('mcp-connection-revoke-g3')).toBeNull()
+    expect(screen.getByTestId('mcp-connection-revoke-g1')).toBeInTheDocument()
+  })
+
   it('says so when nothing is connected', async () => {
     apiClient.mockResolvedValue({ success: true, data: { url: URL, connections: [] } })
     renderSection()
@@ -88,7 +125,7 @@ describe('McpConnections (Settings: Connect Claude or ChatGPT)', () => {
     )
   })
 
-  it('removes a revoked connection at once and restores it when the request fails', async () => {
+  it('marks a connection disconnected at once and restores it when the request fails', async () => {
     let failRevoke: (reason: unknown) => void = () => {}
     apiClient.mockImplementation((url: string, options?: { method?: string }) => {
       if (options?.method === 'DELETE') {
@@ -102,27 +139,32 @@ describe('McpConnections (Settings: Connect Claude or ChatGPT)', () => {
     fireEvent.click(await screen.findByTestId('mcp-connection-revoke-g1'))
     fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }))
 
-    await waitFor(() => expect(screen.queryByTestId('mcp-connection-g1')).toBeNull())
+    await waitFor(() =>
+      expect(screen.getByTestId('mcp-connection-status-g1')).toHaveTextContent('Disconnected')
+    )
+    expect(screen.queryByTestId('mcp-connection-revoke-g1')).toBeNull()
     expect(apiClient).toHaveBeenCalledWith('/api/settings/mcp-connections/g1', { method: 'DELETE' })
     expect(screen.getByTestId('mcp-connection-g2')).toBeInTheDocument()
 
     failRevoke({ success: false, error: { code: 'INTERNAL_ERROR', message: 'nope' } })
-    expect(await screen.findByTestId('mcp-connection-g1')).toBeInTheDocument()
+    expect(await screen.findByTestId('mcp-connection-revoke-g1')).toBeInTheDocument()
+    expect(screen.getByTestId('mcp-connection-status-g1')).toHaveTextContent('Active')
   })
 
-  it('keeps a revoked connection gone when the request succeeds', async () => {
-    let remaining = listing.data.connections
+  it('keeps a connection disconnected when the request succeeds', async () => {
+    let current: unknown[] = listing.data.connections
     apiClient.mockImplementation((url: string, options?: { method?: string }) => {
       if (options?.method === 'DELETE') {
-        remaining = remaining.filter((connection) => connection.id !== 'g1')
+        current = [current[1], disconnected('g1')]
         return Promise.resolve({ success: true, data: { id: 'g1' } })
       }
-      return Promise.resolve({ success: true, data: { url: URL, connections: remaining } })
+      return Promise.resolve({ success: true, data: { url: URL, connections: current } })
     })
     renderSection()
     fireEvent.click(await screen.findByTestId('mcp-connection-revoke-g1'))
     fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }))
-    await waitFor(() => expect(screen.queryByTestId('mcp-connection-g1')).toBeNull())
+    await waitFor(() => expect(screen.queryByTestId('mcp-connection-revoke-g1')).toBeNull())
+    expect(screen.getByTestId('mcp-connection-status-g1')).toHaveTextContent('Disconnected')
     expect(screen.getByTestId('mcp-connection-g2')).toBeInTheDocument()
   })
 })

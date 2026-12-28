@@ -2,7 +2,14 @@
 
 import { useState } from 'react'
 import { Check, ChevronDown, Copy, Plug, Unplug } from 'lucide-react'
-import { AnimatePresence, Collapse, FadeIn, StaggerItem, StaggerList } from '@/components/motion'
+import {
+  AnimatePresence,
+  Collapse,
+  FadeIn,
+  StaggerItem,
+  StaggerList,
+  usePrefersReducedMotion,
+} from '@/components/motion'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -10,7 +17,7 @@ import { useMcpConnections, useRevokeMcpConnection } from '@/hooks/use-mcp-conne
 import { useToast } from '@/hooks/use-toast'
 import { useUserToday } from '@/hooks/use-user-today'
 import { dateKeyFromDate, formatDateKey, relativeDayLabel } from '@/lib/dates'
-import type { McpConnection } from '@/lib/types/mcp'
+import type { McpConnection, McpConnectionStatus } from '@/lib/types/mcp'
 import { cn } from '@/lib/utils'
 
 const HOW_TO = [
@@ -73,6 +80,33 @@ function HowTo({ id, label, steps }: { id: string; label: string; steps: readonl
   )
 }
 
+const STATUS: Record<McpConnectionStatus, { label: string; dot: string }> = {
+  active: { label: 'Active', dot: 'bg-emerald-500' },
+  connected: { label: 'Connected', dot: 'bg-emerald-500' },
+  never_used: { label: 'Never used', dot: 'bg-retro-dark/30' },
+  disconnected: { label: 'Disconnected', dot: 'border border-retro-dark/40' },
+}
+
+/** A connection's status as a dot and a word; the dot pulses while the app is in use. */
+function StatusPill({ id, status }: { id: string; status: McpConnectionStatus }) {
+  const reducedMotion = usePrefersReducedMotion()
+  const { label, dot } = STATUS[status]
+  return (
+    <span
+      data-testid={`mcp-connection-status-${id}`}
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-retro-dark/5 px-2 py-0.5 text-xs font-medium text-retro-dark/80"
+    >
+      <span aria-hidden="true" className="relative flex h-2 w-2">
+        {status === 'active' && !reducedMotion && (
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
+        )}
+        <span className={cn('relative inline-flex h-2 w-2 rounded-full', dot)} />
+      </span>
+      {label}
+    </span>
+  )
+}
+
 function ConnectionRow({
   connection,
   today,
@@ -84,14 +118,26 @@ function ConnectionRow({
   timezone: string
   onRevoke: (connection: McpConnection) => void
 }) {
-  const connected = formatDateKey(dateKeyFromDate(new Date(connection.createdAt), timezone), {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  })
+  const day = (iso: string) =>
+    formatDateKey(dateKeyFromDate(new Date(iso), timezone), {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    })
+  const isDisconnected = connection.status === 'disconnected'
   const lastUsed = connection.lastUsedAt
     ? `Last used ${relativeDayLabel(dateKeyFromDate(new Date(connection.lastUsedAt), timezone), today).toLowerCase()}`
     : 'Not used yet'
+  const ended = connection.disconnectedAt
+    ? `${connection.revokedAt ? 'Disconnected' : 'Sign-in expired'} ${day(connection.disconnectedAt)}`
+    : 'No longer connected'
+  const details = [
+    connection.canWrite ? 'Read and write' : 'Read only',
+    `Connected ${day(connection.createdAt)}`,
+    isDisconnected ? ended : lastUsed,
+    connection.calls30d > 0 &&
+      `${connection.calls30d} ${connection.calls30d === 1 ? 'call' : 'calls'} in the last 30 days`,
+  ].filter(Boolean)
   return (
     <StaggerItem
       layout
@@ -100,34 +146,44 @@ function ConnectionRow({
       className="flex items-center justify-between gap-3 overflow-hidden py-2.5"
     >
       <div className="min-w-0">
-        <p className="truncate text-sm font-medium text-retro-dark">{connection.clientName}</p>
-        <p className="text-xs text-retro-dark/60">
-          {connection.canWrite ? 'Read and write' : 'Read only'} · Connected {connected} ·{' '}
-          {lastUsed}
-        </p>
+        <div className="flex items-center gap-2">
+          <p
+            className={cn(
+              'truncate text-sm font-medium',
+              isDisconnected ? 'text-retro-dark/60' : 'text-retro-dark'
+            )}
+          >
+            {connection.clientName}
+          </p>
+          <StatusPill id={connection.id} status={connection.status} />
+        </div>
+        <p className="mt-0.5 text-xs text-retro-dark/60">{details.join(' · ')}</p>
       </div>
-      <Button
-        variant="ghost"
-        size="sm"
-        data-testid={`mcp-connection-revoke-${connection.id}`}
-        aria-label={`Disconnect ${connection.clientName}`}
-        className="shrink-0 text-red-600 hover:bg-red-50 hover:text-red-700"
-        onClick={() => onRevoke(connection)}
-      >
-        <Unplug className="mr-1.5 h-4 w-4" aria-hidden="true" />
-        Disconnect
-      </Button>
+      {!isDisconnected && (
+        <Button
+          variant="ghost"
+          size="sm"
+          data-testid={`mcp-connection-revoke-${connection.id}`}
+          aria-label={`Disconnect ${connection.clientName}`}
+          className="shrink-0 text-red-600 hover:bg-red-50 hover:text-red-700"
+          onClick={() => onRevoke(connection)}
+        >
+          <Unplug className="mr-1.5 h-4 w-4" aria-hidden="true" />
+          Disconnect
+        </Button>
+      )}
     </StaggerItem>
   )
 }
 
 /**
- * Settings section for using NoBrainy from an AI assistant: the connector
- * address to paste into Claude or ChatGPT, how to add it, and the assistants
- * currently connected, each of which can be disconnected.
+ * Section for using NoBrainy from an AI assistant: the connector address to
+ * paste into Claude or ChatGPT, how to add it, and the assistants connected
+ * now or disconnected in the last 30 days, each with its status. A connected
+ * one can be disconnected.
  */
 export function McpConnections() {
-  const { data, isLoading, isError, refetch } = useMcpConnections()
+  const { data, isLoading, isError, refetch } = useMcpConnections({ live: true })
   const revoke = useRevokeMcpConnection()
   const show = useToast((state) => state.show)
   const { today, timezone } = useUserToday()
@@ -224,9 +280,7 @@ export function McpConnections() {
 
           {data && (
             <div className="mt-5">
-              <p className="font-mono text-xs uppercase tracking-wider text-retro-dark/70">
-                Connected apps
-              </p>
+              <p className="font-mono text-xs uppercase tracking-wider text-retro-dark/70">Apps</p>
               {/* The list stays mounted when empty so the last row can animate out. */}
               <StaggerList className="mt-1 divide-y divide-retro-dark/10">
                 <AnimatePresence initial={false}>
