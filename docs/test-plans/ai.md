@@ -89,14 +89,14 @@ Plan: [docs/plans/ai/mcp-usage-analytics.md](../plans/ai/mcp-usage-analytics.md)
 
 ### Integration (`tests/integration/ai/`)
 
-- `mcp-usage-recording.test.ts`: a successful call, a refused call, an invalid-input call, and a scope refusal each record exactly one row with the right outcome and duration and no arguments; a failing insert does not fail the tool call.
-- `mcp-usage-route.test.ts`: totals, by day, by tool, by connection, and recent calls; only the signed-in user's rows; `401` when signed out; an unsupported `days` value is refused.
-- `mcp-connections-route.test.ts` (extended): each connection carries a status and its 30-day call count; an app disconnected in the last 30 days is listed as disconnected, an older one is not.
+- `mcp-usage-recording.test.ts`: a successful call, a refused call, an invalid-input call, a scope refusal, a failure inside NoBrainy, and a call to a tool that does not exist each record exactly one row with the right outcome and duration and no arguments; a request that calls no tool records nothing; a failing insert does not fail the tool call; rows older than 90 days are dropped at most once an hour.
+- `mcp-usage-route.test.ts`: totals, the previous period and the change, by day, by tool, by connection, and recent calls; only the signed-in user's rows; `401` when signed out; an unsupported `days` value is refused. The aggregate SQL is answered from fixtures here; the queries themselves are checked in the end-to-end run.
+- `mcp-connections-route.test.ts` (extended): each connection carries a status and its 30-day call count; an app disconnected in the last 30 days (revoked, or its sign-in lapsed) is listed as disconnected after the usable ones, an older one is not. The T35 listing assertion is narrowed to the usable connections, since the list now also carries disconnected ones.
 
 ### Component (`tests/component/ai/`)
 
-- `mcp-usage.test.tsx`: tiles, the range switch refetches, tool bars, activity rows and the connection filter, and the empty state.
-- `mcp-connections.test.tsx` (extended): the status pill, and a disconnected app has no Disconnect button.
+- `mcp-usage.test.tsx`: tiles with their change, the range switch refetches, the calls-per-day legend and table, reading a day from the keyboard, tool bars, activity rows and the connection filter, the empty state, and retry after a failed load.
+- `mcp-connections.test.tsx` (extended): the status pill and call count, and a disconnected app has no Disconnect button. The two T35 disconnect tests are updated: the row now stays and turns Disconnected at once, and returns to its earlier status if the request fails.
 - `assistants-card.test.tsx`: shows the number of connected apps and links to `/settings/assistants`.
 
 ### Manual and end-to-end checks

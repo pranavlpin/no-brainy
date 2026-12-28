@@ -134,7 +134,7 @@ Connect your OpenAI API key to unlock:
 
 NoBrainy is also a remote [Model Context Protocol](https://modelcontextprotocol.io) server, so an AI assistant can work with your workspace: "add a task for tomorrow", "add an expense: 450 for lunch", "anything from Zepto is Grocery", "save this as a note", "plan my day".
 
-- **Connector address:** `<your NoBrainy URL>/api/mcp`, for example `https://nobrainy.com/api/mcp`. Settings → AI assistants shows it with a copy button.
+- **Connector address:** `<your NoBrainy URL>/api/mcp`, for example `https://nobrainy.com/api/mcp`. Settings → Claude and ChatGPT opens the AI assistants page (`/settings/assistants`), which shows it with a copy button.
 - **Claude:** Settings → Connectors → Add custom connector, paste the address, choose Connect, then Allow.
 - **ChatGPT:** turn on developer mode, add a custom MCP server with the address, pick OAuth, then Allow. ChatGPT asks before each change, and some ChatGPT plans allow reading only.
 - **Claude Code:** `claude mcp add --transport http nobrainy <your NoBrainy URL>/api/mcp`, then `/mcp` to sign in.
@@ -150,7 +150,7 @@ Sign-in is OAuth 2.1 with PKCE against your NoBrainy account; no API key is invo
 | Expenses | `list_expenses`, `list_expense_categories`, `get_expense_summary`, `add_expense`, `add_expenses`, `update_expense`, `set_expenses_category`, `categorize_expenses` |
 | Look-up  | `list_goals`, `list_projects`, `search`                                                                                                                            |
 
-Categorisation rules are stated in the chat and carried out by `categorize_expenses`, which previews before it changes anything; no rules are stored. No tool deletes anything. Connected apps are listed in Settings → AI assistants, where each can be disconnected; a disconnected app loses access on its next request. The address is built from `NEXTAUTH_URL`, which must be exactly the public URL people type into the connector.
+Categorisation rules are stated in the chat and carried out by `categorize_expenses`, which previews before it changes anything; no rules are stored. No tool deletes anything. The AI assistants page lists the connected apps with a status for each (active, connected, never used, disconnected) and lets you disconnect one; a disconnected app loses access on its next request. The same page shows usage for the last 7, 30, or 90 days: calls, success rate, response times, calls per day, the tools used most, and recent calls. Only the tool name, outcome, and timing of a call are recorded, never what was sent or returned, and records are kept for 90 days. The address is built from `NEXTAUTH_URL`, which must be exactly the public URL people type into the connector.
 
 ### Global Search
 
