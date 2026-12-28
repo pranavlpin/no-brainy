@@ -49,6 +49,8 @@ model User {
   growthEvidence    GrowthEvidence[]
   weeklyReviews     WeeklyReview[]
   importReceipts    CoreImportReceipt[]
+  oauthAuthCodes    OAuthAuthCode[]
+  oauthGrants       OAuthGrant[]
   @@map("users")
 }
 
@@ -677,4 +679,80 @@ model WatchlistItem {
   @@index([genre], type: Gin)
   @@index([tags], type: Gin)
   @@map("watchlist_items")
+}
+
+/// An AI assistant's OAuth client, created by dynamic registration (RFC 7591).
+model OAuthClient {
+  id           String   @id @default(cuid())
+  name         String
+  redirectUris String[]
+  createdAt    DateTime @default(now())
+
+  codes  OAuthAuthCode[]
+  grants OAuthGrant[]
+
+  @@index([createdAt])
+  @@map("oauth_clients")
+}
+
+/// Single-use authorization code. Only the SHA-256 hash of the code is stored.
+model OAuthAuthCode {
+  id            String    @id @default(cuid())
+  codeHash      String    @unique
+  clientId      String
+  userId        String
+  redirectUri   String
+  /// PKCE S256 challenge sent with the authorization request.
+  codeChallenge String
+  scope         String
+  resource      String?
+  expiresAt     DateTime
+  consumedAt    DateTime?
+  /// The connection this code was exchanged for, so a replay can revoke it.
+  grantId       String?
+  createdAt     DateTime  @default(now())
+
+  client OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("oauth_auth_codes")
+}
+
+/// One connected AI app for one user; the row Settings lists and revokes.
+model OAuthGrant {
+  id         String    @id @default(cuid())
+  userId     String
+  clientId   String
+  /// Space-separated: nobrainy:read nobrainy:write
+  scope      String
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client OAuthClient  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  tokens OAuthToken[]
+
+  @@index([userId, revokedAt])
+  @@map("oauth_grants")
+}
+
+/// Access or refresh token. Only the SHA-256 hash of the token is stored.
+model OAuthToken {
+  id         String    @id @default(cuid())
+  grantId    String
+  /// access | refresh
+  kind       String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  /// Set when a refresh token has been rotated.
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  grant OAuthGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+
+  @@index([grantId])
+  @@index([expiresAt])
+  @@map("oauth_tokens")
 }
