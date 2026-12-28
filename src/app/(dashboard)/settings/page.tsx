@@ -20,6 +20,8 @@ import { SidebarOrderSettings } from '@/components/settings/sidebar-order'
 import { CoreBackupSection } from '@/components/settings/core-backup'
 import { PersonalSetup } from '@/components/settings/personal-setup'
 import { AssistantsCard } from '@/components/ai/assistants-card'
+import { DiagnosticsCard } from '@/components/diagnostics/diagnostics-card'
+import { useDiagnosticsAccess } from '@/hooks/use-diagnostics'
 import { PageHeader } from '@/components/ui/workspace-states'
 import {
   useApiKeyStatus,
@@ -520,6 +522,7 @@ function TimezoneSection() {
 }
 
 export default function SettingsPage() {
+  const { data: diagnosticsAccess } = useDiagnosticsAccess()
   return (
     <div className="mx-auto max-w-2xl space-y-8 py-8">
       <PageHeader
@@ -541,6 +544,14 @@ export default function SettingsPage() {
         <h2 className="font-display mb-4 text-lg font-semibold text-retro-dark">AI assistants</h2>
         <AssistantsCard />
       </section>
+
+      {/* Site-wide performance and crash reports, for the administrator only */}
+      {diagnosticsAccess?.admin && (
+        <section id="diagnostics">
+          <h2 className="font-display mb-4 text-lg font-semibold text-retro-dark">Diagnostics</h2>
+          <DiagnosticsCard />
+        </section>
+      )}
 
       {/* Personal setup */}
       <section id="personal-setup">

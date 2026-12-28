@@ -144,6 +144,7 @@ export function labelFor(hrefOrSegment: string): string {
     '/categories': 'Categories',
     '/theme-builder': 'Theme builder',
     '/assistants': 'AI assistants',
+    '/diagnostics': 'Site diagnostics',
   }
   return extra[href] ?? hrefOrSegment.replace(/^\//, '')
 }
