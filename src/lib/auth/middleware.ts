@@ -1,4 +1,5 @@
 import { auth } from '@/lib/auth/options'
+import { currentPrincipal } from '@/lib/auth/principal'
 import { prisma } from '@/lib/prisma'
 import { NextRequest, NextResponse } from 'next/server'
 import type { AuthUser } from '@/lib/types/auth'
@@ -8,6 +9,10 @@ import type { AuthUser } from '@/lib/types/auth'
  * Returns the user or null if not authenticated.
  */
 export async function getAuthUser(): Promise<AuthUser | null> {
+  // An MCP tool call runs these handlers in-process for its token's user.
+  const principal = currentPrincipal()
+  if (principal) return principal
+
   const session = await auth()
 
   if (!session?.user?.id) {
