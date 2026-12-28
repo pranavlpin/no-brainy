@@ -31,7 +31,7 @@ Later on 2026-12-28, with T37, T38, and T39 built, the owner was shown the resul
 
 5. **No automatic category pick:** asked whether the built-in keyword matcher runs "based on request and not automatically", the owner was told it ran whenever an assistant added an expense without a category, and ruled "Stop the assistant tools from picking at all." T37 was changed before it landed: an expense with no category named goes to Unknown. See ruling 5 in the [T37 plan](../plans/ai/mcp-expense-tools.md).
 6. **Administrators in production:** the change to `scripts/deploy.sh` that passes `ADMIN_EMAILS` to Cloud Run is approved; it is part of T39 in [docs/tasks/platform.md](./platform.md).
-7. **Push and PR:** pushing `feature/ai-mcp-server` and opening a pull request are approved. Merge and deploy are still not covered.
+7. **Push and PR:** pushing `feature/ai-mcp-server` and opening a pull request are approved. Merge and deploy are still not covered. Opened as [pull request 9](https://github.com/pranavlpin/no-brainy/pull/9).
 8. **T40:** the plan for the remaining modules is approved with its four proposals. It is registered on its own branch, not here.
 
 ## Tasks
