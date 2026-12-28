@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ThemeInitializer } from '@/components/theme-initializer'
 import { MotionProvider } from '@/components/motion/motion-provider'
+import { DiagnosticsReporter } from '@/components/diagnostics/diagnostics-reporter'
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -19,6 +20,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <QueryClientProvider client={queryClient}>
         <MotionProvider>
           <ThemeInitializer />
+          <DiagnosticsReporter />
           {children}
         </MotionProvider>
       </QueryClientProvider>

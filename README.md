@@ -130,6 +130,39 @@ Connect your OpenAI API key to unlock:
 - **Daily review summaries** with mood analysis
 - **Auto-categorization** of imported expenses
 
+### Use NoBrainy from Claude or ChatGPT (MCP)
+
+NoBrainy is also a remote [Model Context Protocol](https://modelcontextprotocol.io) server, so an AI assistant can work with your workspace: "add a task for tomorrow", "add an expense: 450 for lunch", "anything from Zepto is Grocery", "save this as a note", "plan my day".
+
+- **Connector address:** `<your NoBrainy URL>/api/mcp`, for example `https://nobrainy.com/api/mcp`. Settings → Claude and ChatGPT opens the AI assistants page (`/settings/assistants`), which shows it with a copy button.
+- **Claude:** Settings → Connectors → Add custom connector, paste the address, choose Connect, then Allow.
+- **ChatGPT:** turn on developer mode, add a custom MCP server with the address, pick OAuth, then Allow. ChatGPT asks before each change, and some ChatGPT plans allow reading only.
+- **Claude Code:** `claude mcp add --transport http nobrainy <your NoBrainy URL>/api/mcp`, then `/mcp` to sign in.
+
+Sign-in is OAuth 2.1 with PKCE against your NoBrainy account; no API key is involved. The assistant gets 24 tools:
+
+| Area     | Tools                                                                                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Today    | `get_today`, `plan_today`, `triage_task`                                                                                                                           |
+| Tasks    | `list_tasks`, `get_task`, `create_task`, `update_task`                                                                                                             |
+| Notes    | `search_notes`, `get_note`, `create_note`, `update_note`                                                                                                           |
+| Inbox    | `capture`, `list_inbox`                                                                                                                                            |
+| Expenses | `list_expenses`, `list_expense_categories`, `get_expense_summary`, `add_expense`, `add_expenses`, `update_expense`, `set_expenses_category`, `categorize_expenses` |
+| Look-up  | `list_goals`, `list_projects`, `search`                                                                                                                            |
+
+An expense added without a category is filed under Unknown; the assistant tools never pick a category themselves. Categorisation rules are stated in the chat and carried out by `categorize_expenses`, which previews before it changes anything; no rules are stored. No tool deletes anything. The AI assistants page lists the connected apps with a status for each (active, connected, never used, disconnected) and lets you disconnect one; a disconnected app loses access on its next request. The same page shows usage for the last 7, 30, or 90 days: calls, success rate, response times, calls per day, the tools used most, and recent calls. Only the tool name, outcome, and timing of a call are recorded, never what was sent or returned, and records are kept for 90 days. The address is built from `NEXTAUTH_URL`, which must be exactly the public URL people type into the connector.
+
+### Site diagnostics (administrator only)
+
+**Settings > Site diagnostics** shows how the whole site is performing and what has crashed. Everything is collected by the app itself and kept in its own database; nothing is sent to an outside service.
+
+- **Performance**, over 24 hours, 7 days, or 30 days: the five Core Web Vitals (LCP, INP, CLS, FCP, TTFB) at the 75th percentile, rated good, needs improvement, or poor against the previous period; a trend for the chosen metric with a marker where a new release first appears; pages slowest first; and API routes with the server's handler time beside the time the browser waited.
+- **Crash reports**: errors caught by an error screen, uncaught errors and unhandled promise rejections in the browser, and errors on the server, grouped when they are the same problem. A group opens to its latest report in full (stack trace, component stack, the page changes and API calls that led up to it, browser, release). Copy a report, download a group's dump or the whole period as JSON, mark a group resolved (it reopens if the crash comes back on another release), or clear everything.
+
+What is stored: timings, HTTP statuses, route patterns such as `/api/tasks/[id]`, error messages, and stack traces. What is not: request or response bodies, query strings, form values, the content of notes, tasks, or expenses, or IP addresses. Performance samples are kept for 30 days and crash reports for 90.
+
+The page and its API are for the site's administrator: the emails in `ADMIN_EMAILS`, or, when that is not set, the first account ever created. Other accounts do not see the link and get `403` from the API. For production, put `ADMIN_EMAILS` in the `.env` that `scripts/deploy.sh` loads; the script passes it to Cloud Run on every deploy.
+
 ### Global Search
 
 Universal full-text search across notes, tasks, books, flashcards, and all other modules. Keyword-based search powered by PostgreSQL tsvector with GIN indexes.
@@ -189,16 +222,18 @@ pnpm dev                       # Start dev server at localhost:3000
 
 ### Environment Variables
 
-| Variable               | Description                                                                        | Required |
-| ---------------------- | ---------------------------------------------------------------------------------- | -------- |
-| `DATABASE_URL`         | PostgreSQL connection string                                                       | Yes      |
-| `NEXTAUTH_URL`         | Base URL (e.g., `http://localhost:3000`)                                           | Yes      |
-| `NEXTAUTH_SECRET`      | Random secret — generate with `openssl rand -base64 32`                            | Yes      |
-| `GOOGLE_CLIENT_ID`     | Google OAuth client ID                                                             | Optional |
-| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret                                                         | Optional |
-| `NEXT_PUBLIC_GA_ID`    | Google Analytics measurement ID                                                    | Optional |
-| `OMDB_API_KEY`         | OMDB API key for movie/show metadata ([free](https://www.omdbapi.com/apikey.aspx)) | Optional |
-| `CRON_SECRET`          | Bearer token for `POST /api/cron/daily` scheduled nudges                           | Optional |
+| Variable                  | Description                                                                        | Required |
+| ------------------------- | ---------------------------------------------------------------------------------- | -------- |
+| `DATABASE_URL`            | PostgreSQL connection string                                                       | Yes      |
+| `NEXTAUTH_URL`            | Base URL (e.g., `http://localhost:3000`)                                           | Yes      |
+| `NEXTAUTH_SECRET`         | Random secret — generate with `openssl rand -base64 32`                            | Yes      |
+| `GOOGLE_CLIENT_ID`        | Google OAuth client ID                                                             | Optional |
+| `GOOGLE_CLIENT_SECRET`    | Google OAuth client secret                                                         | Optional |
+| `NEXT_PUBLIC_GA_ID`       | Google Analytics measurement ID                                                    | Optional |
+| `OMDB_API_KEY`            | OMDB API key for movie/show metadata ([free](https://www.omdbapi.com/apikey.aspx)) | Optional |
+| `CRON_SECRET`             | Bearer token for `POST /api/cron/daily` scheduled nudges                           | Optional |
+| `MCP_EXTRA_REDIRECT_URIS` | Extra OAuth redirect URIs allowed to connect to `/api/mcp`, comma-separated        | Optional |
+| `ADMIN_EMAILS`            | Emails that may open site diagnostics, comma-separated (default: first account)    | Optional |
 
 ## Project Structure
 

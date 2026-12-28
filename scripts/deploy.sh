@@ -96,6 +96,9 @@ fi
 # ----------------------------------------------------------
 # Step 3: Deploy to Cloud Run
 # ----------------------------------------------------------
+# --set-env-vars replaces every variable, so anything the app needs must be
+# listed here. The list is split on "|" (the ^|^ prefix), not on commas,
+# because ADMIN_EMAILS is itself a comma-separated list.
 echo "[4/5] Deploying to Cloud Run..."
 gcloud run deploy "$SERVICE_NAME" \
   --image="$IMAGE" \
@@ -107,7 +110,7 @@ gcloud run deploy "$SERVICE_NAME" \
   --cpu="$CPU" \
   --min-instances="$MIN_INSTANCES" \
   --max-instances="$MAX_INSTANCES" \
-  --set-env-vars="NODE_ENV=production,OMDB_API_KEY=${OMDB_API_KEY:-},GCS_BUCKET_NAME=${GCS_BUCKET_NAME:-${PROJECT_ID}-stash},GCS_PROJECT_ID=${GCS_PROJECT_ID:-${PROJECT_ID}}" \
+  --set-env-vars="^|^NODE_ENV=production|OMDB_API_KEY=${OMDB_API_KEY:-}|GCS_BUCKET_NAME=${GCS_BUCKET_NAME:-${PROJECT_ID}-stash}|GCS_PROJECT_ID=${GCS_PROJECT_ID:-${PROJECT_ID}}|ADMIN_EMAILS=${ADMIN_EMAILS:-}" \
   --set-secrets="DATABASE_URL=${DB_SECRET}:latest,NEXTAUTH_SECRET=${AUTH_SECRET}:latest,NEXTAUTH_URL=${URL_SECRET}:latest,GOOGLE_CLIENT_ID=nobrainy-google-client-id:latest,GOOGLE_CLIENT_SECRET=nobrainy-google-client-secret:latest" \
   --add-cloudsql-instances="${PROJECT_ID}:${REGION}:nobrainy-db" \
   --cpu-boost \

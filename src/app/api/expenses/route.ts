@@ -22,6 +22,7 @@ export const GET = withAuth(async (req: NextRequest, user) => {
     if (query.endDate) where.date = { ...(where.date as object), lte: new Date(query.endDate) }
     if (query.categoryId) where.categoryId = query.categoryId
     if (query.source) where.source = query.source
+    if (query.importRef) where.importRef = query.importRef
     if (query.tags) where.tags = { hasSome: query.tags.split(',') }
     if (query.search) where.name = { contains: query.search, mode: 'insensitive' }
 

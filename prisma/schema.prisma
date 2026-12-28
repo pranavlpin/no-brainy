@@ -49,6 +49,11 @@ model User {
   growthEvidence    GrowthEvidence[]
   weeklyReviews     WeeklyReview[]
   importReceipts    CoreImportReceipt[]
+  oauthAuthCodes    OAuthAuthCode[]
+  oauthGrants       OAuthGrant[]
+  mcpToolCalls      McpToolCall[]
+  perfSamples       PerfSample[]
+  crashReports      CrashReport[]
   @@map("users")
 }
 
@@ -677,4 +682,159 @@ model WatchlistItem {
   @@index([genre], type: Gin)
   @@index([tags], type: Gin)
   @@map("watchlist_items")
+}
+
+/// An AI assistant's OAuth client, created by dynamic registration (RFC 7591).
+model OAuthClient {
+  id           String   @id @default(cuid())
+  name         String
+  redirectUris String[]
+  createdAt    DateTime @default(now())
+
+  codes  OAuthAuthCode[]
+  grants OAuthGrant[]
+
+  @@index([createdAt])
+  @@map("oauth_clients")
+}
+
+/// Single-use authorization code. Only the SHA-256 hash of the code is stored.
+model OAuthAuthCode {
+  id            String    @id @default(cuid())
+  codeHash      String    @unique
+  clientId      String
+  userId        String
+  redirectUri   String
+  /// PKCE S256 challenge sent with the authorization request.
+  codeChallenge String
+  scope         String
+  resource      String?
+  expiresAt     DateTime
+  consumedAt    DateTime?
+  /// The connection this code was exchanged for, so a replay can revoke it.
+  grantId       String?
+  createdAt     DateTime  @default(now())
+
+  client OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("oauth_auth_codes")
+}
+
+/// One connected AI app for one user; the row Settings lists and revokes.
+model OAuthGrant {
+  id         String    @id @default(cuid())
+  userId     String
+  clientId   String
+  /// Space-separated: nobrainy:read nobrainy:write
+  scope      String
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client OAuthClient  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  tokens OAuthToken[]
+  calls  McpToolCall[]
+
+  @@index([userId, revokedAt])
+  @@map("oauth_grants")
+}
+
+/// Access or refresh token. Only the SHA-256 hash of the token is stored.
+model OAuthToken {
+  id         String    @id @default(cuid())
+  grantId    String
+  /// access | refresh
+  kind       String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  /// Set when a refresh token has been rotated.
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  grant OAuthGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+
+  @@index([grantId])
+  @@index([expiresAt])
+  @@map("oauth_tokens")
+}
+
+/// One tool call an AI assistant made through the MCP endpoint. Only the
+/// tool name, outcome, and timing are kept: never arguments or results.
+model McpToolCall {
+  id         String   @id @default(cuid())
+  userId     String
+  grantId    String
+  tool       String
+  ok         Boolean
+  /// validation | refused | scope | internal
+  errorKind  String?
+  durationMs Int
+  createdAt  DateTime @default(now())
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  grant OAuthGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([grantId, createdAt])
+  @@map("mcp_tool_calls")
+}
+
+/// One performance measurement for site diagnostics: a Core Web Vital or a
+/// page view from a browser, or how long an API call took as the browser or
+/// the server saw it. Routes are patterns, never raw URLs.
+model PerfSample {
+  id        String   @id @default(cuid())
+  /// web_vital | page_view | api_client | api_server
+  kind      String
+  /// The metric (LCP, INP, CLS, FCP, TTFB), "view", or the HTTP method
+  name      String
+  /// Path pattern, such as /api/tasks/[id]
+  route     String
+  /// Milliseconds, or the unitless score for CLS
+  value     Float
+  status    Int?
+  release   String
+  sessionId String?
+  userId    String?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([kind, createdAt])
+  @@index([kind, route, createdAt])
+  @@map("perf_samples")
+}
+
+/// One crash, in a browser or on the server. Reports with the same
+/// fingerprint are one group. Bodies and query strings are never stored.
+model CrashReport {
+  id             String    @id @default(cuid())
+  /// client | server
+  source         String
+  /// boundary | error | rejection | request | console
+  kind           String
+  fingerprint    String
+  message        String
+  stack          String
+  componentStack String?
+  route          String
+  method         String?
+  status         Int?
+  userAgent      String?
+  release        String
+  sessionId      String?
+  userId         String?
+  /// Breadcrumbs and viewport
+  context        Json      @default("{}")
+  resolvedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([fingerprint, createdAt])
+  @@index([createdAt])
+  @@map("crash_reports")
 }
