@@ -52,6 +52,8 @@ model User {
   oauthAuthCodes    OAuthAuthCode[]
   oauthGrants       OAuthGrant[]
   mcpToolCalls      McpToolCall[]
+  perfSamples       PerfSample[]
+  crashReports      CrashReport[]
   @@map("users")
 }
 
@@ -778,4 +780,61 @@ model McpToolCall {
   @@index([userId, createdAt])
   @@index([grantId, createdAt])
   @@map("mcp_tool_calls")
+}
+
+/// One performance measurement for site diagnostics: a Core Web Vital or a
+/// page view from a browser, or how long an API call took as the browser or
+/// the server saw it. Routes are patterns, never raw URLs.
+model PerfSample {
+  id        String   @id @default(cuid())
+  /// web_vital | page_view | api_client | api_server
+  kind      String
+  /// The metric (LCP, INP, CLS, FCP, TTFB), "view", or the HTTP method
+  name      String
+  /// Path pattern, such as /api/tasks/[id]
+  route     String
+  /// Milliseconds, or the unitless score for CLS
+  value     Float
+  status    Int?
+  release   String
+  sessionId String?
+  userId    String?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([kind, createdAt])
+  @@index([kind, route, createdAt])
+  @@map("perf_samples")
+}
+
+/// One crash, in a browser or on the server. Reports with the same
+/// fingerprint are one group. Bodies and query strings are never stored.
+model CrashReport {
+  id             String    @id @default(cuid())
+  /// client | server
+  source         String
+  /// boundary | error | rejection | request | console
+  kind           String
+  fingerprint    String
+  message        String
+  stack          String
+  componentStack String?
+  route          String
+  method         String?
+  status         Int?
+  userAgent      String?
+  release        String
+  sessionId      String?
+  userId         String?
+  /// Breadcrumbs and viewport
+  context        Json      @default("{}")
+  resolvedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([fingerprint, createdAt])
+  @@index([createdAt])
+  @@map("crash_reports")
 }
