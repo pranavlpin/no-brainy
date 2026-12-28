@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pruneDiagnostics } from '@/lib/diagnostics/server'
 import { prisma } from '@/lib/prisma'
 import { generateForUser } from '@/lib/notifications/generate'
 
 const BATCH = 50
 
 /**
- * Scheduler entry point: run today's nudges for every user.
+ * Scheduler entry point: run today's nudges for every user, then delete site
+ * diagnostics past their retention periods.
  * Protect with `Authorization: Bearer ${CRON_SECRET}`.
  */
 export async function POST(req: NextRequest) {
@@ -51,9 +53,22 @@ export async function POST(req: NextRequest) {
     if (users.length < BATCH) break
   }
 
+  let diagnosticsPruned: { samples: number; crashes: number } | null = null
+  try {
+    diagnosticsPruned = await pruneDiagnostics(now)
+  } catch (error) {
+    console.error('[cron/daily] diagnostics prune failed', error)
+  }
+
   const created = perUser.reduce((sum, p) => sum + p.created.length, 0)
   return NextResponse.json({
     success: true,
-    data: { ranAt: now.toISOString(), users: perUser.length, created, perUser },
+    data: {
+      ranAt: now.toISOString(),
+      users: perUser.length,
+      created,
+      perUser,
+      diagnosticsPruned,
+    },
   })
 }
