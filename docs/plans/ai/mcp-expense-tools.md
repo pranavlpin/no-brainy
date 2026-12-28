@@ -25,7 +25,7 @@ Read tools (`readOnlyHint: true`, scope `nobrainy:read`):
 
 Write tools (scope `nobrainy:write`; clients ask for confirmation):
 
-- `add_expense`: name, amount, date (default today in the user's timezone), optional category, tags, notes. With no category the server picks one from the app's built-in keyword list ("swiggy" → Food order) and otherwise files it under Unknown. The result says how the category was decided (`given`, `keyword`, or `fallback`), so the assistant can tell the user.
+- `add_expense`: name, amount, date (default today in the user's timezone), optional category, tags, notes. The category is sent only when the user named one. With no category the expense is filed under Unknown and the result says `uncategorized: true`; nothing is guessed from the name (ruling 5). The tool tells the assistant not to guess either, and to categorise later only when asked.
 - `add_expenses`: the same for 1 to 100 rows at once, for a pasted statement. All rows are checked first; nothing is saved if any row is invalid.
 - `update_expense`: change the name, amount, date, category, tags, or notes of one expense.
 - `set_expenses_category`: move up to 200 listed expenses to one category. For "these twelve are all travel".
@@ -88,6 +88,7 @@ Answered by the owner on 2026-12-28 and recorded in [docs/tasks/ai.md](../../tas
 2. Categorisation rules live only in the chat ("Rules only in the chat"). No rules are stored in the app and there is no Rules tab.
 3. The work lands on the T35 branch ("Same branch as T35").
 4. The owner also stated "MCP should be able to use all tools". Expenses are covered here; the remaining modules are a separate task (T40) with its own plan.
+5. Added later on 2026-12-28, after the tools were built: "Stop the assistant tools from picking at all." As first built, `add_expense` and `add_expenses` used the app's built-in keyword list (`src/lib/expenses/category-matcher.ts`) to pick a category when none was named, and reported `decidedBy: given | keyword | fallback`. The end-to-end run showed that list matching inside words ("cable" filed under Cabs), and the owner expected categorisation to happen only on request. The tools no longer consult the list: no category named means Unknown, `decidedBy` is gone, and `uncategorized: true` marks such an expense. The keyword list itself is unchanged and still fills in the suggestions on the app's statement-import preview.
 
 ## Out of scope
 
@@ -98,7 +99,7 @@ Saved rules; budgets; deleting expenses; creating or editing categories; file im
 [docs/test-plans/ai.md](../../test-plans/ai.md) §T37, written before the tests. Failing first:
 
 - Unit (`tests/unit/ai/`): the registry lists 24 unique tools, each with a title, description, schema, and read or write marking, none named "delete"; `mcp-shape.test.ts` gains the compact expense and category projections; `mcp-dates.test.ts` covers month inputs in the user's timezone.
-- Integration (`tests/integration/ai/mcp-tools-expenses.test.ts`): `add_expense` saves under the token's user and resolves `today`; with no category a keyword decides and the result says so, and an unmatched name goes to Unknown; a category given by name resolves, and an unknown name is a readable error listing the categories; a repeated `requestId` saves once; `add_expenses` saves nothing when one row is invalid; `list_expenses` filters by month and by uncategorised; `get_expense_summary` returns totals; `update_expense` changes the category; `set_expenses_category` moves only the user's own expenses; `categorize_expenses` previews by default without changing anything, applies with `dryRun: false`, honours the match type, the amount range, and `onlyUncategorized`, and refuses a filter with no name condition; a read-only token is refused every write tool.
+- Integration (`tests/integration/ai/mcp-tools-expenses.test.ts`): `add_expense` saves under the token's user and resolves `today`; with no category the expense goes to Unknown and is marked uncategorized, even for a name the built-in keyword list knows (ruling 5; as first written these tests expected a keyword pick); a category given by name resolves, and an unknown name is a readable error listing the categories; a repeated `requestId` saves once; `add_expenses` saves nothing when one row is invalid; `list_expenses` filters by month and by uncategorised; `get_expense_summary` returns totals; `update_expense` changes the category; `set_expenses_category` moves only the user's own expenses; `categorize_expenses` previews by default without changing anything, applies with `dryRun: false`, honours the match type, the amount range, and `onlyUncategorized`, and refuses a filter with no name condition; a read-only token is refused every write tool.
 - Integration (`tests/integration/expenses/expenses-route.test.ts`): the list filters by `importRef` and is unchanged without it.
 
 ## Rollout and verification

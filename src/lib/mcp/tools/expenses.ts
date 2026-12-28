@@ -4,7 +4,6 @@ import { PATCH as patchBulk, POST as postBulk } from '@/app/api/expenses/bulk/ro
 import { GET as listCategories } from '@/app/api/expenses/categories/route'
 import { GET as listExpenses, POST as postExpense } from '@/app/api/expenses/route'
 import { GET as getSummary } from '@/app/api/expenses/summary/route'
-import { matchCategory } from '@/lib/expenses/category-matcher'
 import { callRoute, ToolError } from '@/lib/mcp/call-route'
 import {
   dayInput,
@@ -39,8 +38,6 @@ const categoryRef = z
   .describe('A category id, slug, or name from list_expense_categories')
 const nameText = z.string().trim().min(1).max(200)
 
-type DecidedBy = 'given' | 'keyword' | 'fallback'
-
 const money = (value: number) => Math.round(value * 100) / 100
 
 function loadCategories(user: AuthUser): Promise<ExpenseCategoryResponse[]> {
@@ -72,18 +69,12 @@ function unknownCategory(categories: ExpenseCategoryResponse[]): ExpenseCategory
   return found
 }
 
-/** The category an expense goes to: the one named, else a built-in keyword match, else Unknown. */
+/** The category an expense goes to: the one the user named, else Unknown. Nothing is guessed from the name. */
 function decideCategory(
   categories: ExpenseCategoryResponse[],
-  ref: string | undefined,
-  name: string
-): { category: ExpenseCategoryResponse; decidedBy: DecidedBy } {
-  if (ref) return { category: findCategory(categories, ref), decidedBy: 'given' }
-  const slug = matchCategory(name)
-  const byKeyword =
-    slug === UNKNOWN_SLUG ? undefined : categories.find((category) => category.slug === slug)
-  if (byKeyword) return { category: byKeyword, decidedBy: 'keyword' }
-  return { category: unknownCategory(categories), decidedBy: 'fallback' }
+  ref: string | undefined
+): ExpenseCategoryResponse {
+  return ref ? findCategory(categories, ref) : unknownCategory(categories)
 }
 
 const expenseFields = {
@@ -92,7 +83,7 @@ const expenseFields = {
   date: dayInput.optional().describe(`Day of the expense: ${DAY}. Defaults to today`),
   category: categoryRef
     .optional()
-    .describe('Leave out unless the user named a category; NoBrainy then picks one'),
+    .describe('Only when the user named a category. Left out, the expense is filed under Unknown'),
   tags: z.array(z.string()).optional(),
   notes: z.string().optional(),
 }
@@ -213,7 +204,7 @@ export const expenseTools = [
     name: 'add_expense',
     title: 'Add an expense',
     description:
-      'Record one expense. Leave category out unless the user named one: NoBrainy picks it from the expense name and the result says how (decidedBy: "keyword" for a recognised merchant, "fallback" when it went to Unknown). If it went to Unknown, offer to file it properly.',
+      'Record one expense. Send category only when the user named one; never guess it. Without one the expense is filed under Unknown and the result says uncategorized: true. Categorise it later, with set_expenses_category or categorize_expenses, only when the user asks.',
     access: 'write',
     input: {
       ...expenseFields,
@@ -233,7 +224,7 @@ export const expenseTools = [
         if (prior.items[0]) return { ...compactExpense(prior.items[0]), alreadySaved: true }
       }
       const categories = await loadCategories(user)
-      const { category, decidedBy } = decideCategory(categories, args.category, args.name)
+      const category = decideCategory(categories, args.category)
       const expense = await callRoute<ExpenseResponse>(user, postExpense, {
         method: 'POST',
         path: '/api/expenses',
@@ -247,7 +238,10 @@ export const expenseTools = [
           importRef,
         },
       })
-      return { ...compactExpense(expense, category.name), decidedBy }
+      return {
+        ...compactExpense(expense, category.name),
+        ...(category.slug === UNKNOWN_SLUG && { uncategorized: true }),
+      }
     },
   }),
 
@@ -255,7 +249,7 @@ export const expenseTools = [
     name: 'add_expenses',
     title: 'Add several expenses',
     description:
-      'Record 1 to 100 expenses in one call, for a pasted statement or a list. Each row follows add_expense: leave category out unless the user named one. All rows are checked first and nothing is saved if any row is wrong.',
+      'Record 1 to 100 expenses in one call, for a pasted statement or a list. Each row follows add_expense: send category only when the user named one, and the rest are filed under Unknown and counted as uncategorized. All rows are checked first and nothing is saved if any row is wrong.',
     access: 'write',
     input: {
       expenses: z.array(z.object(expenseFields)).min(1).max(100),
@@ -264,7 +258,7 @@ export const expenseTools = [
       const categories = await loadCategories(user)
       const rows = args.expenses.map((row, index) => {
         try {
-          return { row, ...decideCategory(categories, row.category, row.name) }
+          return { row, category: decideCategory(categories, row.category) }
         } catch (error) {
           if (error instanceof ToolError) {
             throw new ToolError(`Row ${index + 1} ("${row.name}"): ${error.message}`)
@@ -303,7 +297,7 @@ export const expenseTools = [
             amount: money(entry.amount),
           }))
           .sort((a, b) => b.amount - a.amount),
-        uncategorized: rows.filter(({ decidedBy }) => decidedBy === 'fallback').length,
+        uncategorized: rows.filter(({ category }) => category.slug === UNKNOWN_SLUG).length,
       }
     },
   }),

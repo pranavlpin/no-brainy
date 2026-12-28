@@ -51,32 +51,34 @@ describe('MCP expense tools', () => {
         amount: 4500,
         date: '2026-12-29',
         category: 'Travel',
-        decidedBy: 'given',
       })
     })
 
-    it('picks the category from the built-in keywords when none is named', async () => {
+    it('never picks a category itself: with none named the expense goes to Unknown', async () => {
       const out = await callTool(await post(), token, 'add_expense', {
         name: 'Zepto order',
         amount: 320,
         date: '2026-12-20',
       })
       expect(out.isError).toBe(false)
-      expect(money.rows.expense[0].categoryId).toBe('c-grocery')
+      expect(money.rows.expense[0].categoryId).toBe('c-unknown')
       expect(out.data).toMatchObject({
-        category: 'Grocery',
-        decidedBy: 'keyword',
+        category: 'Unknown',
+        uncategorized: true,
         date: '2026-12-20',
       })
+      expect(out.data).not.toHaveProperty('decidedBy')
     })
 
-    it('files an unrecognised name under Unknown and says so', async () => {
+    it('does not mark an expense uncategorized when the user named its category', async () => {
       const out = await callTool(await post(), token, 'add_expense', {
-        name: 'Qwzx thing',
-        amount: 99,
+        name: 'Zepto order',
+        amount: 320,
+        category: 'Grocery',
       })
-      expect(money.rows.expense[0].categoryId).toBe('c-unknown')
-      expect(out.data).toMatchObject({ category: 'Unknown', decidedBy: 'fallback' })
+      expect(money.rows.expense[0].categoryId).toBe('c-grocery')
+      expect(out.data).toMatchObject({ category: 'Grocery' })
+      expect(out.data).not.toHaveProperty('uncategorized')
     })
 
     it('refuses a category that does not exist and lists the real ones', async () => {
@@ -109,7 +111,7 @@ describe('MCP expense tools', () => {
   })
 
   describe('add_expenses', () => {
-    it('saves every row with its own category decision', async () => {
+    it('saves every row under the category named for it, and under Unknown otherwise', async () => {
       const out = await callTool(await post(), token, 'add_expenses', {
         expenses: [
           { name: 'Swiggy dinner', amount: 410, date: '2026-12-27' },
@@ -119,12 +121,12 @@ describe('MCP expense tools', () => {
       })
       expect(out.isError).toBe(false)
       expect(money.rows.expense.map((e) => e.categoryId)).toEqual([
-        'c-food',
+        'c-unknown',
         'c-travel',
         'c-unknown',
       ])
       expect(money.rows.expense.every((e) => e.userId === 'u1')).toBe(true)
-      expect(out.data).toMatchObject({ created: 3, totalAmount: 1360, uncategorized: 1 })
+      expect(out.data).toMatchObject({ created: 3, totalAmount: 1360, uncategorized: 2 })
     })
 
     it('saves nothing when one row names a category that does not exist', async () => {
