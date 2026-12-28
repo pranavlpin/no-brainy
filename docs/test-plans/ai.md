@@ -102,3 +102,11 @@ Plan: [docs/plans/ai/mcp-usage-analytics.md](../plans/ai/mcp-usage-analytics.md)
 ### Manual and end-to-end checks
 
 Local run with the MCP SDK client making successful and failing calls, then the page in a browser.
+
+Results (2026-12-28), from the same local end-to-end run that covers T39 (throwaway Postgres database, every migration applied from scratch, 164 checks, all passing):
+
+- T37: all eight expense tools through the SDK client. `add_expense` retried with the same `requestId` saves once; `categorize_expenses` previews by default and changes nothing, then moves exactly the matching expenses when applied; a rule with two name conditions and an unknown category are readable tool errors; `get_expense_summary` totals the month.
+- T38: the usage queries against real data. The 37 tool calls and 5 failures the run made are counted exactly, for 7, 30, and 90 days; per-day, per-tool, and per-connection totals agree with the total; percentiles are real numbers; the live connection shows as Active with its call count, and a revoked one as Disconnected.
+- Browser pass on `/settings/assistants` in the dark theme with that data: tiles, the calls-per-day chart read from the keyboard, and the tools list.
+
+One thing the run surfaced that is outside these tasks: the built-in keyword matcher that picks a category from an expense name (`src/lib/expenses/category-matcher.ts`, which predates this work) matches inside words, so "Qwertyshop cable" was filed under Cabs because of the keyword `cab`. `add_expense` reports such a pick as `decidedBy: "keyword"`. Not changed here; it needs its own task.
