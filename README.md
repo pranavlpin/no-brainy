@@ -152,6 +152,17 @@ Sign-in is OAuth 2.1 with PKCE against your NoBrainy account; no API key is invo
 
 Categorisation rules are stated in the chat and carried out by `categorize_expenses`, which previews before it changes anything; no rules are stored. No tool deletes anything. The AI assistants page lists the connected apps with a status for each (active, connected, never used, disconnected) and lets you disconnect one; a disconnected app loses access on its next request. The same page shows usage for the last 7, 30, or 90 days: calls, success rate, response times, calls per day, the tools used most, and recent calls. Only the tool name, outcome, and timing of a call are recorded, never what was sent or returned, and records are kept for 90 days. The address is built from `NEXTAUTH_URL`, which must be exactly the public URL people type into the connector.
 
+### Site diagnostics (administrator only)
+
+**Settings > Site diagnostics** shows how the whole site is performing and what has crashed. Everything is collected by the app itself and kept in its own database; nothing is sent to an outside service.
+
+- **Performance**, over 24 hours, 7 days, or 30 days: the five Core Web Vitals (LCP, INP, CLS, FCP, TTFB) at the 75th percentile, rated good, needs improvement, or poor against the previous period; a trend for the chosen metric with a marker where a new release first appears; pages slowest first; and API routes with the server's handler time beside the time the browser waited.
+- **Crash reports**: errors caught by an error screen, uncaught errors and unhandled promise rejections in the browser, and errors on the server, grouped when they are the same problem. A group opens to its latest report in full (stack trace, component stack, the page changes and API calls that led up to it, browser, release). Copy a report, download a group's dump or the whole period as JSON, mark a group resolved (it reopens if the crash comes back on another release), or clear everything.
+
+What is stored: timings, HTTP statuses, route patterns such as `/api/tasks/[id]`, error messages, and stack traces. What is not: request or response bodies, query strings, form values, the content of notes, tasks, or expenses, or IP addresses. Performance samples are kept for 30 days and crash reports for 90.
+
+The page and its API are for the site's administrator: the emails in `ADMIN_EMAILS`, or, when that is not set, the first account ever created. Other accounts do not see the link and get `403` from the API.
+
 ### Global Search
 
 Universal full-text search across notes, tasks, books, flashcards, and all other modules. Keyword-based search powered by PostgreSQL tsvector with GIN indexes.
@@ -222,6 +233,7 @@ pnpm dev                       # Start dev server at localhost:3000
 | `OMDB_API_KEY`            | OMDB API key for movie/show metadata ([free](https://www.omdbapi.com/apikey.aspx)) | Optional |
 | `CRON_SECRET`             | Bearer token for `POST /api/cron/daily` scheduled nudges                           | Optional |
 | `MCP_EXTRA_REDIRECT_URIS` | Extra OAuth redirect URIs allowed to connect to `/api/mcp`, comma-separated        | Optional |
+| `ADMIN_EMAILS`            | Emails that may open site diagnostics, comma-separated (default: first account)    | Optional |
 
 ## Project Structure
 
