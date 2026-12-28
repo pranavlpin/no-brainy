@@ -458,7 +458,7 @@ export function McpUsage() {
             />
             <Tile
               id="p95"
-              label="95th percentile response time"
+              label="95th percentile time"
               value={data.totals.p95Ms ?? 0}
               format={formatDuration}
               change={data.change.p95Ms}
